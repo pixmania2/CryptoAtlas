@@ -71,7 +71,16 @@ public final class BytecodeCollector {
         Map<String, String> sources = new HashMap<>();
         List<BytecodeLowering.Lowered> lowered = classes.values().parallelStream().map(c -> lower(c)).flatMap(Optional::stream).toList();
         List<CodeUnit> units = lowered.stream().map(BytecodeLowering.Lowered::unit).toList();
+        Map<String, CodeUnit> byName = new HashMap<>();
+        units.forEach(u -> byName.putIfAbsent(u.name, u));
         for (CodeUnit unit : units) {
+            for (CodeUnit.Constant constant : unit.constants) {
+                CodeUnit body = constant.body() == null ? null : byName.get(constant.body());
+                if (body != null) { // an enum constant with methods of its own
+                    body.constantOf = unit.name;
+                    body.constantName = constant.name();
+                }
+            }
             sources.put(unit.name, unit.path.substring(unit.path.indexOf('!') < 0 ? 0 : unit.path.indexOf('!') + 2));
         }
         int unreadable = classes.size() - lowered.size();

@@ -146,10 +146,10 @@ public final class CryptoFinder {
                     case 192, 224, 256, 384, 521 -> "P-" + size.bits;
                     default -> null;
                 };
-                boolean fits = curve != null && !curve.startsWith("ML-") && AlgorithmNames.curveBits(curve) != null;
+                boolean fits = curve != null && curve.matches(".*[A-Za-z].*") && !curve.startsWith("ML-") && AlgorithmNames.curveBits(curve) != null;
                 return fits ? a.withCurve(curve).withKeyBits(AlgorithmNames.curveBits(curve)) : null;
             }
-            case "RSA", "RSASSA-PSS", "DSA", "FFDH", "ElGamal" -> {
+            case "RSA", "RSASSA-PSS", "RSASSA-PKCS1", "DSA", "FFDH", "ElGamal" -> {
                 return size.bits != null && size.bits >= 512 ? a.withKeyBits(size.bits) : null;
             }
             case "ML-KEM", "ML-DSA" -> {
@@ -157,7 +157,7 @@ public final class CryptoFinder {
                         ? a.withKeyBits(Integer.valueOf(size.named.substring(7))) : null;
             }
             default -> {
-                return size.bits != null && size.bits <= 512 ? a.withKeyBits(size.bits) : null;
+                return size.bits != null && size.bits >= 40 && size.bits <= 512 ? a.withKeyBits(size.bits) : null;
             }
         }
     }
