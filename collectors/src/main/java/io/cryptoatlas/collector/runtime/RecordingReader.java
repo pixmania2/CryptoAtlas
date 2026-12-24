@@ -207,7 +207,7 @@ public final class RecordingReader {
         boolean incoming = e.getInt("peerPort") >= FIRST_CLIENT_PORT;
         String peer = incoming ? "clients" : e.getString("peerHost") + ":" + e.getInt("peerPort");
         RecordedFrame frame = onBehalfOf(e.getStackTrace());
-        Location at = frame == null ? new Location("tls://" + peer, 0, "TLS connection") : location(frame);
+        Location at = frame == null ? new Location(incoming ? Location.INCOMING : "tls://" + peer, 0, "TLS connection") : location(frame);
         String version = e.getString("protocolVersion");
         String suite = e.getString("cipherSuite");
         add(at, "TLS connection to " + peer, version, AlgorithmNames.protocol(version), "TLS connection to " + peer + " used " + version);

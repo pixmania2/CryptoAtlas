@@ -88,7 +88,7 @@ public final class ProjectScan {
             service.recordings().stream().map(root::resolve).filter(r -> !recordings.contains(r)).forEach(recordings::add);
         }
         if (!recordings.isEmpty()) {
-            progress.accept("Reading " + recordings.size() + " recordings");
+            progress.accept("Reading " + recordings.size() + (recordings.size() == 1 ? " recording" : " recordings"));
             RecordingReader.Result observed = new RecordingReader(sources::get).read(recordings);
             joiner.runtime(observed.findings(), observed.services());
             notes.addAll(observed.notes());

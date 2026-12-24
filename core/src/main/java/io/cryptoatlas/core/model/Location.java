@@ -9,8 +9,14 @@ package io.cryptoatlas.core.model;
  */
 public record Location(String path, int line, String symbol) {
 
+    /** The path of TLS connections that a recorded program accepted. */
+    public static final String INCOMING = "tls://clients";
+
     @Override
     public String toString() {
+        if (path.equals(INCOMING)) {
+            return "connections from clients";
+        }
         return line == 0 ? path : path + ":" + line;
     }
 }
