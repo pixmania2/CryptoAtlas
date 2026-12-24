@@ -200,6 +200,9 @@ test('works on a narrow screen', async () => {
   for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
+    if (path.includes('applications')) {
+      await expect(page.locator('.lead')).toBeVisible();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
   await page.setViewportSize({ width: 1536, height: 864 });

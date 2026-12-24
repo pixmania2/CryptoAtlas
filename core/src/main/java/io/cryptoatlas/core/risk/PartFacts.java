@@ -21,8 +21,7 @@ public record PartFacts(Input exposure, Input criticality, Input secretYears, In
     static final double DEFAULT_TRUST_YEARS = 1;
 
     /**
-     * Works out the facts of every part. What someone set in the app wins over {@code atlas.yaml}, and that wins over what the
-     * scan saw. A part about which nothing is known takes the highest value of the parts that are built from it, because
+     * Works out the facts of every part. What someone set in the app wins over {@code atlas.yaml}. A part about which nothing is known takes the highest value of the parts that are built from it, because
      * it handles their data.
      *
      * @param set what was set in the app, by the part's name
@@ -64,7 +63,7 @@ public record PartFacts(Input exposure, Input criticality, Input secretYears, In
             return new Input(name, file, Origin.FILE, "Set for " + c.name() + " in atlas.yaml");
         }
         return name.equals("E") && !c.endpoints().isEmpty()
-                ? new Input(name, 1, Origin.EVIDENCE, c.name() + " answers at " + String.join(", ", c.endpoints())) : null;
+                ? new Input(name, 1, Origin.FILE, "atlas.yaml says that " + c.name() + " serves " + String.join(", ", c.endpoints())) : null;
     }
 
     /** Every part that is built from this one, directly or through another. */

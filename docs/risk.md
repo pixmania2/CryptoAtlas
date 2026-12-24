@@ -15,7 +15,7 @@ score = 100 x V x P x (wE x E + (1 - wE) x C)
 |---|---|---|
 | V | How much the algorithm counts | 1 if a quantum computer or an ordinary one breaks it, 0.5 if it is withdrawn but not broken |
 | P | Chance that a quantum computer comes while it still matters | From the curve below. 1 for what is weak today |
-| E | Exposure: how easily someone can record or reach it | 1 for a part that serves an address, otherwise 0.5 |
+| E | Exposure: how easily someone can record or reach it | 1 for a part that has an address in `atlas.yaml`, otherwise 0.5 |
 | C | Criticality: how much it matters to the business | 0.5 |
 | wE | Weight of exposure | 0.4 |
 
@@ -29,7 +29,7 @@ The three problems are never mixed, because they need different action:
 | **Weak today**: MD5, SHA-1, 3DES, ECB, short keys | It needs no quantum computer |
 
 The numbers in brackets are starting values. None of them is measured, so set your own. What you set for a part in the
-app wins over `atlas.yaml`, and that wins over what the scan saw. A part that nobody has described takes the highest
+app wins over `atlas.yaml`. A part that nobody has described takes the highest
 value of the parts that are built from it, because it handles their data.
 
 A key pair does not say what it is for. An RSA or elliptic curve key that no certificate uses counts as "read later",

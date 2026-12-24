@@ -198,6 +198,7 @@ select {
 
 /* Tables of numbers. The box around one scrolls when the window is narrow. */
 .scroll {
+  position: relative; /* keeps the hidden words of a wide table inside it */
   overflow-x: auto;
 }
 

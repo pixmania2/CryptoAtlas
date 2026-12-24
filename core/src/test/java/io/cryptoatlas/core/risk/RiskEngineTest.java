@@ -88,7 +88,7 @@ class RiskEngineTest {
                 .part("ledger", "codec").part("codec").part("tool");
         Map<String, PartFacts> facts = PartFacts.of(sample.scan().components(), Map.of("tool", new Facts(0.1, null, null, null)));
 
-        assertInput(1, Origin.EVIDENCE, facts.get("pay").exposure());
+        assertInput(1, Origin.FILE, facts.get("pay").exposure());
         assertInput(0.9, Origin.FILE, facts.get("pay").criticality());
         assertInput(1, Origin.INHERITED, facts.get("codec").exposure());
         assertInput(0.9, Origin.INHERITED, facts.get("codec").criticality());

@@ -470,8 +470,7 @@ export class ExposurePage {
 
   protected origin(p: Part, fact: Fact): string {
     const i = p.facts[fact];
-    return i.origin === 'OWNER' ? 'Set here' : i.origin === 'FILE' ? 'From atlas.yaml' : i.origin === 'EVIDENCE' ? 'It serves an address'
-      : i.origin === 'INHERITED' ? i.why.replace(/, which.*/, '') : 'Starting value';
+    return i.origin === 'OWNER' ? 'Set here' : i.origin === 'FILE' ? 'From atlas.yaml' : i.origin === 'INHERITED' ? i.why.replace(/, which.*/, '') : 'Starting value';
   }
 
   protected attempt(name: keyof Assumptions, field: HTMLInputElement): void {

@@ -101,7 +101,7 @@ export class Working {
   }
 
   protected value(i: Input): string {
-    return i.name === 'now' || i.name === 'end' ? i.value.toFixed(1) : i.name === 'P' ? percent(i.value) : String(i.value);
+    return i.name === 'now' || i.name === 'end' ? i.value.toFixed(2) : i.name === 'P' ? percent(i.value) : String(i.value);
   }
 
   protected formula(s: Score): string {

@@ -3,7 +3,7 @@ package io.cryptoatlas.core.risk;
 /**
  * One number that a score was worked out from, and where it comes from.
  *
- * @param why the reason in words, such as "pay answers at localhost:8443"
+ * @param why the reason in words, such as "Set for pay in atlas.yaml"
  */
 public record Input(String name, double value, Origin origin, String why) {
 
