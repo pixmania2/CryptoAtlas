@@ -1,36 +1,21 @@
-# Held-out set. Written after the scanner's rules were frozen (git tag holdout-freeze) and scored once before any
-# further change. Do not tune the scanner to this file; when a case here leads to a fix, the case moves to the lab
-# and a new one replaces it.
+# Held-out set. Written after the scanner's rules were frozen and scored before any further change.
+# Do not tune the scanner to this file. When a case here leads to a fix, move the set to ../regression and write a new one.
 
-AK501: {algorithms: [SHA3-512]}
-AK502: {algorithms: [SHA-512]}
-AK503: {algorithms: [SHA-384, MD5]}
-AK504: {algorithms: [SHA-1]}
-AK505: {algorithms: [SHA-512, SHA-256, MD5]}
-AK506: {algorithms: [MD5, SHA-1, SHA-256]}
-AK507: {algorithms: [3DES-CBC]}
-AK508: {algorithms: [RSA-4096]}
-AK509: {algorithms: [ECDSA-SHA-512, DSA-SHA-1]}
-AK510: {algorithms: [HMAC-SHA-384]}
-AK511: {algorithms: [RSASSA-PKCS1-SHA-256]}
-AK512: {algorithms: [HMAC-MD5]}
-AK513: {algorithms: [RC2-CBC]}
-AK514: {algorithms: [AES-GCM]}
-AK515: {algorithms: [ChaCha20, Blowfish-ECB]}
-AK516: {algorithms: [AES-192]}
-AK517: {algorithms: [AES-CTR, 3DES-ECB]}
-AK518: {algorithms: [AES-GCM, AES-ECB]}
-AK519: {algorithms: [EC-P-384]}
-AK520: {algorithms: [RSA-3072]}
-AK521: {algorithms: [ECDH-X448]}
-AK522: {algorithms: [ECDH-X25519]}
-AK523: {algorithms: [AES-CBC], certainty: partial}
-AK524: {algorithms: [RSASSA-PKCS1-SHA-1]}
-AK525: {algorithms: [3DES]}
-AK526: {algorithms: [RSASSA-PSS-SHA-512]}
-AK527: {algorithms: [HMAC-SHA-512]}
-AK528: {algorithms: [EdDSA]}
-AK529: {algorithms: [RSASSA-PKCS1-SHA-256]}
-AK530: {algorithms: [3DES]}
-AK531: {algorithms: [MD5]}
-AK532: {algorithms: [RSASSA-PKCS1-SHA-1]}
+AK601: {algorithms: [SHA-512]}
+AK602: {algorithms: [DES-CBC]}
+AK603: {algorithms: [DES]}
+AK604: {algorithms: [MD5]}
+AK605: {algorithms: [SHA-224]}
+AK606: {algorithms: [SHA3-384]}
+AK607: {algorithms: [TLS-1.3, TLS-1.0]}
+AK608: {algorithms: [ECDH, RSASSA-PKCS1, AES-256-GCM, FFDH, 3DES-CBC]}
+AK609: {algorithms: [TLS-1.2, TLS-1.3]}
+AK610: {algorithms: [DSA-1024]}
+AK611: {algorithms: [ECDSA-SHA-256, ECDSA-SHA-1]}
+AK612: {algorithms: [AES-CFB]}
+AK613: {algorithms: [HMAC-MD5, HMAC-SHA-512]}
+AK614: {algorithms: [HMAC-MD5]}
+AK615: {algorithms: [AES]}
+AK616: {algorithms: [Blowfish]}
+AK617: {algorithms: [RSASSA-PKCS1, SHA-512]}
+AK618: {algorithms: [HMAC-SHA-224]}
