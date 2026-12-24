@@ -58,6 +58,15 @@ public sealed interface Expr {
     record Lambda(List<Expr> results, int line) implements Expr {
     }
 
+    /**
+     * A parameter of a lambda that was passed to a method: whatever that method calls the lambda with.
+     *
+     * @param argument  position of the lambda among the method's arguments
+     * @param parameter position among the lambda's own parameters
+     */
+    record Supplied(String owner, String method, int argumentCount, int argument, int parameter, int line) implements Expr {
+    }
+
     record This(String type, int line) implements Expr {
     }
 

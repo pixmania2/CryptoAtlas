@@ -189,6 +189,7 @@ public final class Evaluator {
             case Expr.ArrayOf a -> Result.of(new Items(a.elements().stream().map(e -> eval(e, frame, depth + 1)).toList()));
             case Expr.Element e -> element(e, frame, depth);
             case Expr.New n -> construct(n, frame, depth);
+            case Expr.Supplied s -> supplied(s, depth);
             case Expr.Lambda l -> Result.of(new Made(l, frame));
             case Expr.Call c -> call(c, frame, depth);
         };
@@ -411,11 +412,15 @@ public final class Evaluator {
         return self instanceof Made m ? System.identityHashCode(m.by) : self == null ? "any" : self;
     }
 
-    private static String typeOf(Value value) {
+    private String typeOf(Value value) {
         return switch (value) {
             case Made(Expr.New n, Frame f) -> n.type();
             case Made(Expr.This t, Frame f) -> t.type();
-            case Symbol s -> s.owner();
+            case Symbol s -> {
+                CodeUnit unit = project.unit(s.owner());
+                yield unit == null ? s.owner() : unit.constants.stream()
+                        .filter(c -> c.name().equals(s.name()) && c.body() != null).map(Constant::body).findFirst().orElse(s.owner());
+            }
             case null, default -> null;
         };
     }
@@ -485,6 +490,10 @@ public final class Evaluator {
                     Result matched = Result.NOTHING;
                     Result fallback = Result.NOTHING;
                     boolean hit = false;
+                    // "case Relaxed r" depends on the object's class, which is not tracked, so keep every such case.
+                    if (c.cases().stream().anyMatch(o -> o.labels().stream().anyMatch(l -> l instanceof Expr.Unknown))) {
+                        return c.cases().stream().map(o -> eval(o.value(), frame, depth + 1)).reduce(Result.NOTHING, Result::or);
+                    }
                     for (Expr.Case option : c.cases()) {
                         if (option.labels().isEmpty()) {
                             fallback = fallback.or(eval(option.value(), frame, depth + 1));
@@ -507,7 +516,7 @@ public final class Evaluator {
 
     private Result element(Expr.Element e, Frame frame, int depth) {
         Result index = e.index() == null ? Result.unknown("any index") : eval(e.index(), frame, depth + 1);
-        return eval(e.collection(), frame, depth + 1).map(v -> pick(v, index));
+        return contents(e.collection(), frame, depth).map(v -> pick(v, index));
     }
 
     private static Result pick(Value collection, Result index) {
@@ -689,7 +698,7 @@ public final class Evaluator {
         if (c.name().equals("getProperty") || c.name().equals("getRequiredProperty")) {
             return property(owner, args, frame, depth);
         }
-        return onReceiver(c, eval(c.target(), frame, depth + 1), frame, depth);
+        return onReceiver(c, contents(c.target(), frame, depth), frame, depth);
     }
 
     /** {@code Environment.getProperty} and {@code Properties.getProperty}, answered from settings files in the project. */
@@ -742,12 +751,30 @@ public final class Evaluator {
                         case "next", "findFirst", "findAny", "orElse", "orElseThrow", "orElseGet" -> pick(i, Result.unknown("any index"));
                         default -> Result.of(i);
                     };
-            case Made m when c.name().equals("get") || c.name().equals("getOrDefault") -> filled(c, m, frame, depth);
             default -> Result.unknown("the result of " + c.name());
         }).or(c.name().equals("orElse") || c.name().equals("orElseGet")
                 ? eval(args.getFirst(), frame, depth + 1).map(v -> v instanceof Made(Expr.Lambda l, Frame made)
                         ? results(l, made, depth) : Result.of(v))
                 : Result.NOTHING);
+    }
+
+    /** Finds the places where a method calls the lambda it was given, and what it passes. */
+    private Result supplied(Expr.Supplied s, int depth) {
+        Result result = Result.NOTHING;
+        for (Method host : project.targets(s.owner(), s.method(), s.argumentCount())) {
+            if (s.argument() >= host.params.size()) {
+                continue;
+            }
+            String callback = host.params.get(s.argument()).name();
+            for (Expr site : host.sites) {
+                if (site instanceof Expr.Call c && c.target() instanceof Expr.Local l && l.name().equals(callback)
+                        && s.parameter() < c.args().size()) {
+                    result = result.or(eval(c.args().get(s.parameter()), Frame.of(host), depth + 1)
+                            .via(step("passed to the lambda by " + host.symbol(), host, c.line())));
+                }
+            }
+        }
+        return result.values.isEmpty() ? result.opened("the argument of a lambda") : result;
     }
 
     private Result results(Expr.Lambda lambda, Frame frame, int depth) {
@@ -773,29 +800,32 @@ public final class Evaluator {
         });
     }
 
-    /** A map or list that starts empty and is filled by {@code put} or {@code add} calls in the same class. */
-    private Result filled(Expr.Call read, Made made, Frame frame, int depth) {
-        if (!(made.by instanceof Expr.New n) || n.type() == null || !n.type().startsWith("java.util.")) {
-            return Result.unknown("the result of " + read.name());
-        }
-        List<Map.Entry<Result, Result>> entries = new ArrayList<>();
-        for (Method m : frame.method.owner.methods) {
-            for (Expr site : m.sites) {
-                if (site instanceof Expr.Call put && sameVariable(put.target(), read.target())) {
-                    if (put.name().equals("put") && put.args().size() == 2) {
-                        entries.add(Map.entry(eval(put.args().getFirst(), Frame.of(m), depth + 1),
-                                eval(put.args().getLast(), Frame.of(m), depth + 1)));
-                    } else if (put.name().equals("add") && put.args().size() == 1) {
-                        entries.add(Map.entry(Result.unknown("any index"), eval(put.args().getFirst(), Frame.of(m), depth + 1)));
+    /**
+     * Evaluates a collection. One that starts empty gets the entries that {@code put} and {@code add} calls in the
+     * same class give it.
+     */
+    private Result contents(Expr variable, Frame frame, int depth) {
+        return eval(variable, frame, depth + 1).map(v -> {
+            if (!(v instanceof Made(Expr.New n, Frame made)) || n.type() == null || !n.type().startsWith("java.util.")) {
+                return Result.of(v);
+            }
+            List<Map.Entry<Result, Result>> entries = new ArrayList<>();
+            List<Result> elements = new ArrayList<>();
+            for (Method m : frame.method.owner.methods) {
+                for (Expr site : m.sites) {
+                    if (site instanceof Expr.Call fill && sameVariable(fill.target(), variable)) {
+                        if (fill.name().equals("put") && fill.args().size() == 2) {
+                            entries.add(Map.entry(eval(fill.args().getFirst(), Frame.of(m), depth + 1),
+                                    eval(fill.args().getLast(), Frame.of(m), depth + 1)));
+                        } else if (fill.name().equals("add") && fill.args().size() == 1) {
+                            elements.add(eval(fill.args().getFirst(), Frame.of(m), depth + 1));
+                        }
                     }
                 }
             }
-        }
-        if (entries.isEmpty()) {
-            return Result.unknown("an entry of a collection filled elsewhere");
-        }
-        Result fallback = read.args().size() > 1 ? eval(read.args().get(1), frame, depth + 1) : Result.NOTHING;
-        return lookup(entries, eval(read.args().getFirst(), frame, depth + 1), fallback);
+            return !entries.isEmpty() ? Result.of(new Entries(entries)) : !elements.isEmpty() ? Result.of(new Items(elements))
+                    : Result.unknown("a collection filled elsewhere");
+        });
     }
 
     private static boolean sameVariable(Expr a, Expr b) {
@@ -842,6 +872,7 @@ public final class Evaluator {
                     return Result.unknown("text built from an unknown value");
                 }
                 return switch (c.name()) {
+                    case "indexOf" -> Result.of(new Const(text.indexOf(value)));
                     case "append", "concat" -> Result.of(new Const(text + value));
                     case "substring" -> a instanceof Const(Integer i) && i >= 0 && i <= text.length()
                             ? Result.of(new Const(text.substring(i))) : Result.unknown("part of a text");

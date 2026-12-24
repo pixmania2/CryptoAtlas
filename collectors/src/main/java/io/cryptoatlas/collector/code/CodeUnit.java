@@ -26,8 +26,8 @@ public final class CodeUnit {
     public record FieldDef(String name, Expr initializer, String configValue, int line) {
     }
 
-    /** An enum constant and its constructor arguments. */
-    public record Constant(String name, List<Expr> args, int line) {
+    /** An enum constant and its constructor arguments. {@code body} is the class of a constant with its own methods. */
+    public record Constant(String name, List<Expr> args, String body, int line) {
     }
 
     /** @param configValue text of a Spring {@code @Value} annotation, or null */

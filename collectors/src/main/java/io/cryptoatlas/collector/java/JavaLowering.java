@@ -180,15 +180,17 @@ final class JavaLowering {
 
     private void enumConstant(J.EnumValue e) {
         List<Expr> args = List.of();
+        String bodyName = null;
         if (e.getInitializer() != null) {
             args = args(e.getInitializer().getArguments());
             if (e.getInitializer().getBody() != null) {
                 CodeUnit body = new CodeUnit(scope.unit.name + "$" + ++anonymous, path, test);
                 body.supertypes.add(scope.unit.name);
                 classBody(body, e.getInitializer().getBody(), null, line(e));
+                bodyName = body.name;
             }
         }
-        scope.unit.constants.add(new Constant(e.getName().getSimpleName(), args, line(e)));
+        scope.unit.constants.add(new Constant(e.getName().getSimpleName(), args, bodyName, line(e)));
     }
 
     private void method(J.MethodDeclaration m, CodeUnit unit, Method enclosing, Map<String, String> fieldTypes, Scope outer) {
@@ -318,8 +320,10 @@ final class JavaLowering {
                 statement(t.getFinally());
             }
             case J.Switch sw -> {
-                lower(sw.getSelector().getTree());
+                Expr selector = lower(sw.getSelector().getTree());
                 for (Statement c : sw.getCases().getStatements()) {
+                    ((J.Case) c).getCaseLabels().stream().filter(l -> l instanceof J.VariableDeclarations)
+                            .forEach(l -> patternVariable(l, selector, line(c)));
                     conditional(() -> caseBody((J.Case) c));
                 }
             }
@@ -363,6 +367,8 @@ final class JavaLowering {
     private Deque<List<Expr>> lambdaResults = new ArrayDeque<>();
     /** The object whose method is receiving the arguments being read, as in {@code names.forEach(...)}. */
     private Expr receiver;
+    /** The call whose arguments are being read, and the position of the current argument. */
+    private Expr.Supplied callback;
     private final Deque<List<Expr>> yields = new ArrayDeque<>();
 
     private void caseBody(J.Case c) {
@@ -442,7 +448,7 @@ final class JavaLowering {
             }
             case J.SwitchExpression s -> switchExpression(s, line);
             case J.InstanceOf i -> {
-                lower(i.getExpression());
+                patternVariable(i.getPattern(), lower(i.getExpression()), line);
                 yield new Expr.Unknown("a type check", line);
             }
             case J.Lambda l -> lambda(l, line);
@@ -481,6 +487,20 @@ final class JavaLowering {
         }
     }
 
+    /** {@code x instanceof Foo f} and {@code case Foo f} give the same object a second name. */
+    private void patternVariable(J pattern, Expr value, int line) {
+        if (pattern instanceof J.VariableDeclarations v) {
+            for (J.VariableDeclarations.NamedVariable n : v.getVariables()) {
+                scope.locals.put(n.getSimpleName(), declaredType(v, n));
+                assign(n.getSimpleName(), false, value, line);
+            }
+        } else if (pattern instanceof J.Identifier i) {
+            String type = fqn(i.getType());
+            scope.locals.put(i.getSimpleName(), type);
+            assign(i.getSimpleName(), false, value, line);
+        }
+    }
+
     private Expr switchExpression(J.SwitchExpression s, int line) {
         Expr selector = lower(s.getSelector().getTree());
         List<Expr.Case> cases = new ArrayList<>();
@@ -499,6 +519,8 @@ final class JavaLowering {
                 }
             }
             List<Expr> labelsOrDefault = isDefault ? List.of() : labels;
+            c.getCaseLabels().stream().filter(l -> l instanceof J.VariableDeclarations)
+                    .forEach(l -> patternVariable(l, selector, line));
             if (c.getBody() instanceof Expression e && !(c.getBody() instanceof J.Block)) {
                 conditional(() -> cases.add(new Expr.Case(labelsOrDefault, lower(e))));
             } else {
@@ -512,15 +534,20 @@ final class JavaLowering {
 
     private Expr lambda(J.Lambda l, int line) {
         Expr source = receiver;
+        Expr.Supplied host = callback;
         List<J> params = l.getParameters().getParameters();
         List<Expr> results = new ArrayList<>();
         lambdaResults.push(results);
         conditional(() -> {
+            int index = 0;
             for (J p : params) {
                 if (p instanceof J.VariableDeclarations v) {
                     for (J.VariableDeclarations.NamedVariable n : v.getVariables()) {
                         scope.locals.put(n.getSimpleName(), declaredType(v, n));
-                        if (params.size() == 1 && source != null) {
+                        if (host != null && !host.owner().startsWith("java.")) {
+                            assign(n.getSimpleName(), false, new Expr.Supplied(host.owner(), host.method(),
+                                    host.argumentCount(), host.argument(), index++, line), line);
+                        } else if (params.size() == 1 && source != null) {
                             // names.forEach(name -> ...): the parameter is one of the names.
                             assign(n.getSimpleName(), false, new Expr.Element(source, null, line), line);
                         }
@@ -548,6 +575,11 @@ final class JavaLowering {
         } else {
             target = lower(r.getContaining());
             owner = fqn(r.getContaining().getType());
+        }
+        if (r.getReference().getSimpleName().equals("new")) {
+            Expr made = new Expr.New(owner, List.of(argument), type != null, line);
+            scope.method.sites.add(made);
+            return new Expr.Lambda(List.of(made), line);
         }
         Expr site = new Expr.Call(target, owner, r.getReference().getSimpleName(),
                 List.of(argument), r.getMethodType() != null, line);
@@ -625,7 +657,14 @@ final class JavaLowering {
         }
         Expr outerReceiver = receiver;
         receiver = target;
-        List<Expr> args = args(m.getArguments());
+        Expr.Supplied outerCallback = callback;
+        List<Expr> args = new ArrayList<>();
+        List<Expression> given = m.getArguments().stream().filter(a -> !(a instanceof J.Empty)).toList();
+        for (Expression argument : given) {
+            callback = owner == null ? null : new Expr.Supplied(owner, name, given.size(), args.size(), 0, line);
+            args.add(lower(argument));
+        }
+        callback = outerCallback;
         receiver = outerReceiver;
         if (select == null && (name.equals("this") || name.equals("super"))) {
             String type = name.equals("this") || scope.unit.supertypes.isEmpty() ? scope.unit.name : scope.unit.supertypes.getFirst();
