@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: identity
+fernway:
+  signing:
+    document-algorithm: SHA384withECDSA
+  archive:
+    digest: SHA-512
+  audit:
+    digest: SHA3-256

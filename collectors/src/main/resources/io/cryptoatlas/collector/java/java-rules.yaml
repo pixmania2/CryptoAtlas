@@ -1,0 +1,119 @@
+# What counts as cryptography in Java code.
+#
+# scheme  how to read the algorithm name (see AlgorithmNames)
+# arg     which argument holds the name
+# value   a fixed name, when the call or type implies one
+# textOnly  report only when the name is text, because something else reports the other cases
+
+calls:
+  # The Java platform
+  - {id: jca-cipher, type: javax.crypto.Cipher, method: getInstance, arg: 0, scheme: cipher}
+  - {id: jca-key-pair, type: java.security.KeyPairGenerator, method: getInstance, arg: 0, scheme: keyPair}
+  - {id: jca-key-factory, type: java.security.KeyFactory, method: getInstance, arg: 0, scheme: keyPair}
+  - {id: jca-key-generator, type: javax.crypto.KeyGenerator, method: getInstance, arg: 0, scheme: secretKey}
+  - {id: jca-secret-key-factory, type: javax.crypto.SecretKeyFactory, method: getInstance, arg: 0, scheme: secretKeyFactory}
+  - {id: jca-signature, type: java.security.Signature, method: getInstance, arg: 0, scheme: signature}
+  - {id: jca-digest, type: java.security.MessageDigest, method: getInstance, arg: 0, scheme: digest}
+  - {id: jca-mac, type: javax.crypto.Mac, method: getInstance, arg: 0, scheme: mac}
+  - {id: jca-key-agreement, type: javax.crypto.KeyAgreement, method: getInstance, arg: 0, scheme: keyAgreement}
+  - {id: jca-kem, type: javax.crypto.KEM, method: getInstance, arg: 0, scheme: kem}
+  - {id: jca-kdf, type: javax.crypto.KDF, method: getInstance, arg: 0, scheme: kdf}
+  - {id: jca-parameters, type: java.security.AlgorithmParameters, method: getInstance, arg: 0, scheme: parameters}
+  - {id: jca-parameters, type: java.security.AlgorithmParameterGenerator, method: getInstance, arg: 0, scheme: parameters}
+  - {id: jca-random, type: java.security.SecureRandom, method: getInstance, arg: 0, scheme: random}
+  - {id: jca-provider-service, type: java.security.Provider, method: getService, arg: 1, scheme: service}
+  # XML signatures. Constants such as SignatureMethod.RSA_SHA256 have their own rule below, so only plain text counts here.
+  - {id: xml-signature, type: javax.xml.crypto.dsig.XMLSignatureFactory, method: "newSignatureMethod|newDigestMethod", arg: 0, scheme: xmlUri, textOnly: true}
+  # TLS
+  - {id: tls-context, type: javax.net.ssl.SSLContext, method: getInstance, arg: 0, scheme: protocol}
+  - {id: tls-protocols, type: javax.net.ssl.SSLSocket, method: setEnabledProtocols, arg: 0, scheme: protocol}
+  - {id: tls-protocols, type: javax.net.ssl.SSLServerSocket, method: setEnabledProtocols, arg: 0, scheme: protocol}
+  - {id: tls-protocols, type: javax.net.ssl.SSLEngine, method: setEnabledProtocols, arg: 0, scheme: protocol}
+  - {id: tls-protocols, type: javax.net.ssl.SSLParameters, method: setProtocols, arg: 0, scheme: protocol}
+  - {id: tls-suites, type: javax.net.ssl.SSLSocket, method: setEnabledCipherSuites, arg: 0, scheme: cipherSuite}
+  - {id: tls-suites, type: javax.net.ssl.SSLServerSocket, method: setEnabledCipherSuites, arg: 0, scheme: cipherSuite}
+  - {id: tls-suites, type: javax.net.ssl.SSLEngine, method: setEnabledCipherSuites, arg: 0, scheme: cipherSuite}
+  - {id: tls-suites, type: javax.net.ssl.SSLParameters, method: setCipherSuites, arg: 0, scheme: cipherSuite}
+  - {id: tls-groups, type: javax.net.ssl.SSLParameters, method: setNamedGroups, arg: 0, scheme: tlsGroup}
+  # Hash helpers
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "md2|md2Hex", value: MD2, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "md5|md5Hex", value: MD5, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "sha|shaHex|sha1|sha1Hex", value: SHA-1, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "sha256|sha256Hex", value: SHA-256, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "sha384|sha384Hex", value: SHA-384, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: "sha512|sha512Hex", value: SHA-512, scheme: digest}
+  - {id: codec-digest, type: org.apache.commons.codec.digest.DigestUtils, method: getDigest, arg: 0, scheme: digest}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: md5, value: MD5, scheme: digest}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: sha1, value: SHA-1, scheme: digest}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: sha256, value: SHA-256, scheme: digest}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: sha512, value: SHA-512, scheme: digest}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: hmacSha1, value: HmacSHA1, scheme: mac}
+  - {id: guava-hash, type: com.google.common.hash.Hashing, method: hmacSha256, value: HmacSHA256, scheme: mac}
+  - {id: spring-digest, type: org.springframework.util.DigestUtils, method: "md5Digest|md5DigestAsHex", value: MD5, scheme: digest}
+  # JWT
+  - {id: jwt-auth0, type: com.auth0.jwt.algorithms.Algorithm, method: "HMAC256|HMAC384|HMAC512|RSA256|RSA384|RSA512|ECDSA256|ECDSA384|ECDSA512", value: $method, scheme: jose}
+  - {id: jwt-nimbus, type: com.nimbusds.jose.JWSAlgorithm, method: parse, arg: 0, scheme: jose}
+  - {id: jwt-nimbus, type: com.nimbusds.jose.JWEAlgorithm, method: parse, arg: 0, scheme: jose}
+  # BouncyCastle engines created through factories
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.engines.AESEngine, method: newInstance, value: AES, scheme: secretKey}
+
+constructors:
+  - {id: jca-secret-key, type: javax.crypto.spec.SecretKeySpec, arg: last, scheme: secretKey}
+  - {id: bc-content-signer, type: org.bouncycastle.operator.jcajce.JcaContentSignerBuilder, arg: 0, scheme: signature}
+  - {id: spring-password, type: org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder, value: bcrypt, scheme: password}
+  - {id: spring-password, type: org.springframework.security.crypto.argon2.Argon2PasswordEncoder, value: Argon2, scheme: password}
+  - {id: spring-password, type: org.springframework.security.crypto.scrypt.SCryptPasswordEncoder, value: scrypt, scheme: password}
+  - {id: spring-password, type: org.springframework.security.crypto.password.Pbkdf2PasswordEncoder, value: PBKDF2, scheme: password}
+  # BouncyCastle lightweight API: the class is the algorithm
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.engines, scheme: secretKey, values: {
+      AESEngine: AES, AESFastEngine: AES, AESLightEngine: AES, DESEngine: DES, DESedeEngine: DESede, RC2Engine: RC2,
+      RC4Engine: RC4, RC532Engine: RC5, RC6Engine: RC6, BlowfishEngine: Blowfish, TwofishEngine: Twofish,
+      SerpentEngine: Serpent, IDEAEngine: IDEA, CAST5Engine: CAST5, CAST6Engine: CAST6, CamelliaEngine: Camellia,
+      ARIAEngine: ARIA, SEEDEngine: SEED, SM4Engine: SM4, SkipjackEngine: Skipjack, Salsa20Engine: Salsa20,
+      ChaCha7539Engine: ChaCha20, ChaChaEngine: ChaCha20}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.engines, scheme: publicKey, values: {
+      RSAEngine: RSA, RSABlindedEngine: RSA, ElGamalEngine: ElGamal, IESEngine: ECIES, SM2Engine: SM2}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.generators, scheme: publicKey, values: {
+      RSAKeyPairGenerator: RSA, ECKeyPairGenerator: EC, DSAKeyPairGenerator: DSA, DHKeyPairGenerator: DH,
+      ElGamalKeyPairGenerator: ElGamal, X25519KeyPairGenerator: X25519, X448KeyPairGenerator: X448,
+      Ed25519KeyPairGenerator: Ed25519, Ed448KeyPairGenerator: Ed448}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.generators, scheme: password, values: {
+      PKCS5S2ParametersGenerator: PBKDF2, PKCS5S1ParametersGenerator: PBKDF1, HKDFBytesGenerator: HKDF,
+      Argon2BytesGenerator: Argon2}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.digests, scheme: digest, values: {
+      MD2Digest: MD2, MD4Digest: MD4, MD5Digest: MD5, SHA1Digest: SHA-1, SHA224Digest: SHA-224, SHA256Digest: SHA-256,
+      SHA384Digest: SHA-384, SHA512Digest: SHA-512, SHA3Digest: SHA3-256, RIPEMD160Digest: RIPEMD160, SM3Digest: SM3,
+      WhirlpoolDigest: Whirlpool, Blake2bDigest: BLAKE2b, Blake2sDigest: BLAKE2s, Blake3Digest: BLAKE3}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.signers, scheme: signature, values: {
+      ECDSASigner: NONEwithECDSA, DSASigner: NONEwithDSA, RSADigestSigner: NONEwithRSA, PSSSigner: RSASSA-PSS,
+      Ed25519Signer: Ed25519, Ed448Signer: Ed448, SM2Signer: SM3withSM2, MLDSASigner: ML-DSA, SLHDSASigner: SLH-DSA}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.agreement, scheme: publicKey, values: {
+      ECDHBasicAgreement: ECDH, ECDHCBasicAgreement: ECDH, ECMQVBasicAgreement: ECMQV, DHBasicAgreement: DH,
+      DHAgreement: DH, X25519Agreement: X25519, X448Agreement: X448}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.macs, scheme: mac, values: {
+      CMac: CMAC, GMac: GMAC, Poly1305: Poly1305, SipHash: SipHash}}
+
+# Library constants that name an algorithm. "*" reads the constant's own name with the scheme.
+symbols:
+  - {id: jwt-jjwt, type: io.jsonwebtoken.SignatureAlgorithm, scheme: jose}
+  - {id: jwt-jjwt, type: io.jsonwebtoken.Jwts$SIG, scheme: jose}
+  - {id: jwt-jjwt, type: io.jsonwebtoken.Jwts$KEY, scheme: jose}
+  - {id: jwt-jjwt, type: io.jsonwebtoken.Jwts$ENC, scheme: jose}
+  - {id: jwt-nimbus, type: com.nimbusds.jose.JWSAlgorithm, scheme: jose}
+  - {id: jwt-nimbus, type: com.nimbusds.jose.JWEAlgorithm, scheme: jose}
+  - {id: jwt-nimbus, type: com.nimbusds.jose.EncryptionMethod, scheme: jose}
+  - {id: jwt-spring, type: org.springframework.security.oauth2.jose.jws.SignatureAlgorithm, scheme: jose}
+  - {id: jwt-spring, type: org.springframework.security.oauth2.jose.jws.MacAlgorithm, scheme: jose}
+  - {id: xml-signature, type: javax.xml.crypto.dsig.SignatureMethod, scheme: signature, values: {
+      RSA_SHA1: SHA1withRSA, DSA_SHA1: SHA1withDSA, RSA_SHA256: SHA256withRSA, RSA_SHA384: SHA384withRSA,
+      RSA_SHA512: SHA512withRSA, ECDSA_SHA1: SHA1withECDSA, ECDSA_SHA256: SHA256withECDSA,
+      ECDSA_SHA384: SHA384withECDSA, ECDSA_SHA512: SHA512withECDSA}}
+  - {id: xml-signature, type: javax.xml.crypto.dsig.DigestMethod, scheme: digest, values: {
+      SHA1: SHA-1, SHA256: SHA-256, SHA384: SHA-384, SHA512: SHA-512}}
+
+# Library string constants, for when they are passed to one of the calls above.
+constants:
+  org.apache.commons.codec.digest.MessageDigestAlgorithms: {
+    MD2: MD2, MD5: MD5, SHA_1: SHA-1, SHA_224: SHA-224, SHA_256: SHA-256, SHA_384: SHA-384, SHA_512: SHA-512,
+    SHA3_224: SHA3-224, SHA3_256: SHA3-256, SHA3_384: SHA3-384, SHA3_512: SHA3-512}
+  java.security.spec.MGF1ParameterSpec: {}

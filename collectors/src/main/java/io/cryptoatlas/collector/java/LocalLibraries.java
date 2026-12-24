@@ -1,0 +1,128 @@
+package io.cryptoatlas.collector.java;
+
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Finds the jars a Maven project declares, if they are already in the local Maven repository. Nothing is downloaded
+ * and Maven is not run, because running a build means running the project's code.
+ */
+public final class LocalLibraries {
+
+    private static final Pattern PROPERTY = Pattern.compile("\\$\\{([^}]+)}");
+
+    private LocalLibraries() {
+    }
+
+    public static List<Path> find(Path folder, Path repository) throws IOException {
+        if (!Files.isDirectory(repository)) {
+            return List.of();
+        }
+        List<Element> poms = new ArrayList<>();
+        try (Stream<Path> files = Files.find(folder, 8, (p, a) -> p.endsWith("pom.xml") && !p.toString().contains("target"))) {
+            for (Path pom : files.toList()) {
+                parse(pom).ifPresent(poms::add);
+            }
+        }
+        Map<String, String> properties = new HashMap<>();
+        for (Element pom : poms) {
+            child(pom, "properties").ifPresent(p -> {
+                for (Element e : children(p)) {
+                    properties.put(e.getTagName(), e.getTextContent().strip());
+                }
+            });
+        }
+        Map<String, String> managed = new HashMap<>();
+        Set<String> wanted = new LinkedHashSet<>();
+        for (Element pom : poms) {
+            NodeList dependencies = pom.getElementsByTagName("dependency");
+            for (int i = 0; i < dependencies.getLength(); i++) {
+                Element d = (Element) dependencies.item(i);
+                String id = text(d, "groupId", properties) + ":" + text(d, "artifactId", properties);
+                String version = text(d, "version", properties);
+                if (!version.isEmpty()) {
+                    managed.put(id, version);
+                }
+                wanted.add(id);
+            }
+        }
+        List<Path> jars = new ArrayList<>();
+        for (String id : wanted) {
+            jar(repository, id, managed.get(id)).ifPresent(jars::add);
+        }
+        return jars;
+    }
+
+    private static Optional<Path> jar(Path repository, String id, String version) throws IOException {
+        String[] parts = id.split(":", 2);
+        if (!id.matches("[\\w.-]+:[\\w.-]+")) {
+            return Optional.empty();
+        }
+        Path artifact = repository.resolve(parts[0].replace('.', '/')).resolve(parts[1]);
+        if (version != null && version.matches("[\\w.-]+")) {
+            Path exact = artifact.resolve(version).resolve(parts[1] + "-" + version + ".jar");
+            if (Files.exists(exact)) {
+                return Optional.of(exact);
+            }
+        }
+        if (!Files.isDirectory(artifact)) {
+            return Optional.empty();
+        }
+        // The version is managed by a parent we cannot see. Any version is better than none for reading types.
+        try (Stream<Path> found = Files.find(artifact, 2, (p, a) ->
+                p.getFileName().toString().equals(parts[1] + "-" + p.getParent().getFileName() + ".jar"))) {
+            return found.max(Comparator.comparing(p -> p.getFileName().toString()));
+        }
+    }
+
+    private static Optional<Element> parse(Path pom) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            var builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(null);
+            return Optional.of(builder.parse(pom.toFile()).getDocumentElement());
+        } catch (Exception e) {
+            return Optional.empty(); // a broken pom only costs type information
+        }
+    }
+
+    private static String text(Element parent, String tag, Map<String, String> properties) {
+        String raw = child(parent, tag).map(e -> e.getTextContent().strip()).orElse("");
+        Matcher m = PROPERTY.matcher(raw);
+        return m.matches() ? properties.getOrDefault(m.group(1), "") : raw;
+    }
+
+    private static Optional<Element> child(Element parent, String tag) {
+        return children(parent).stream().filter(e -> e.getTagName().equals(tag)).findFirst();
+    }
+
+    private static List<Element> children(Element parent) {
+        List<Element> out = new ArrayList<>();
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+}

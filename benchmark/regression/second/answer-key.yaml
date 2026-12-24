@@ -1,0 +1,21 @@
+# The second held-out set, deliberately harder. Its first score, before any fix, was 55.6% caught and 71.4% correct.
+# The scanner has since been improved using these cases, so they now only guard against regressions.
+
+AK601: {algorithms: [SHA-512]}
+AK602: {algorithms: [DES-CBC]}
+AK603: {algorithms: [DES]}
+AK604: {algorithms: [MD5]}
+AK605: {algorithms: [SHA-224]}
+AK606: {algorithms: [SHA3-384]}
+AK607: {algorithms: [TLS-1.3, TLS-1.0]}
+AK608: {algorithms: [ECDH, RSASSA-PKCS1, AES-256-GCM, FFDH, 3DES-CBC]}
+AK609: {algorithms: [TLS-1.2, TLS-1.3]}
+AK610: {algorithms: [DSA-1024]}
+AK611: {algorithms: [ECDSA-SHA-256, ECDSA-SHA-1]}
+AK612: {algorithms: [AES-CFB]}
+AK613: {algorithms: [HMAC-MD5, HMAC-SHA-512]}
+AK614: {algorithms: [HMAC-MD5]}
+AK615: {algorithms: [AES]}
+AK616: {algorithms: [Blowfish]}
+AK617: {algorithms: [RSASSA-PKCS1, SHA-512]}
+AK618: {algorithms: [HMAC-SHA-224]}
