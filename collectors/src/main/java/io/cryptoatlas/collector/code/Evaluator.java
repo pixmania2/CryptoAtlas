@@ -189,6 +189,7 @@ public final class Evaluator {
             case Expr.ArrayOf a -> Result.of(new Items(a.elements().stream().map(e -> eval(e, frame, depth + 1)).toList()));
             case Expr.Element e -> element(e, frame, depth);
             case Expr.New n -> construct(n, frame, depth);
+            case Expr.Lambda l -> Result.of(new Made(l, frame));
             case Expr.Call c -> call(c, frame, depth);
         };
     }
@@ -510,6 +511,9 @@ public final class Evaluator {
     }
 
     private static Result pick(Value collection, Result index) {
+        if (collection instanceof Const) {
+            return Result.of(collection); // the content of an Optional
+        }
         if (!(collection instanceof Items items)) {
             return Result.unknown("an element of a collection");
         }
@@ -714,7 +718,15 @@ public final class Evaluator {
 
     private Result onReceiver(Expr.Call c, Result receiver, Frame frame, int depth) {
         List<Expr> args = c.args();
+        if ((c.name().equals("map") || c.name().equals("mapToObj")) && args.size() == 1 && args.getFirst() instanceof Expr.Lambda l) {
+            return results(l, frame, depth).map(v -> Result.of(new Items(List.of(Result.of(v)))));
+        }
+        if (Set.of("filter", "sorted", "distinct", "limit", "skip", "peek", "toList", "collect").contains(c.name())) {
+            return receiver;
+        }
         return receiver.map(v -> switch (v) {
+            case Made(Expr.Lambda l, Frame made) when Set.of("get", "call", "apply", "applyAsInt").contains(c.name()) ->
+                    results(l, made, depth);
             case Const k -> onText(c, String.valueOf(k.value()), frame, depth);
             case Symbol s when c.name().equals("name") || c.name().equals("toString") -> Result.of(new Const(s.name()));
             case Entries e when c.name().equals("get") || c.name().equals("getOrDefault") ->
@@ -722,16 +734,28 @@ public final class Evaluator {
                             args.size() > 1 ? eval(args.get(1), frame, depth + 1) : Result.NOTHING);
             case Entries e when c.name().equals("values") -> Result.of(new Items(e.entries.stream().map(Map.Entry::getValue).toList()));
             case Items i when c.name().equals("get") && args.size() == 1 -> pick(i, eval(args.getFirst(), frame, depth + 1));
-            case Items i when Set.of("getFirst", "getLast", "stream", "iterator", "next", "toArray").contains(c.name()) ->
+            case Items i when Set.of("getFirst", "getLast", "stream", "iterator", "next", "toArray", "findFirst", "findAny",
+                    "orElse", "orElseThrow", "orElseGet").contains(c.name()) ->
                     switch (c.name()) {
                         case "getFirst" -> i.elements.isEmpty() ? Result.NOTHING : i.elements.getFirst();
                         case "getLast" -> i.elements.isEmpty() ? Result.NOTHING : i.elements.getLast();
-                        case "next" -> pick(i, Result.unknown("any index"));
+                        case "next", "findFirst", "findAny", "orElse", "orElseThrow", "orElseGet" -> pick(i, Result.unknown("any index"));
                         default -> Result.of(i);
                     };
             case Made m when c.name().equals("get") || c.name().equals("getOrDefault") -> filled(c, m, frame, depth);
             default -> Result.unknown("the result of " + c.name());
-        }).or(c.name().equals("orElse") ? eval(args.getFirst(), frame, depth + 1) : Result.NOTHING);
+        }).or(c.name().equals("orElse") || c.name().equals("orElseGet")
+                ? eval(args.getFirst(), frame, depth + 1).map(v -> v instanceof Made(Expr.Lambda l, Frame made)
+                        ? results(l, made, depth) : Result.of(v))
+                : Result.NOTHING);
+    }
+
+    private Result results(Expr.Lambda lambda, Frame frame, int depth) {
+        Result result = Result.NOTHING;
+        for (Expr value : lambda.results()) {
+            result = result.or(eval(value, frame, depth + 1));
+        }
+        return lambda.results().isEmpty() ? Result.unknown("a lambda") : result;
     }
 
     private static Result lookup(List<Map.Entry<Result, Result>> entries, Result key, Result fallback) {
@@ -797,7 +821,7 @@ public final class Evaluator {
             case "toLowerCase" -> {
                 return Result.of(new Const(text.toLowerCase(Locale.ROOT)));
             }
-            case "orElse" -> {
+            case "orElse", "orElseGet" -> {
                 return Result.of(new Const(text));
             }
             case "formatted" -> {

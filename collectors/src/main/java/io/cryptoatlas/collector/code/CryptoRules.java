@@ -10,14 +10,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 /** The rules that say which library calls, constructors and constants are cryptography. */
 public final class CryptoRules {
 
     /** @param arg argument index, {@code -1} for the last one, or null when {@code value} is fixed */
-    public record Rule(String id, String scheme, Integer arg, String value) {
+    public record Rule(String id, String scheme, Integer arg, String value, boolean textOnly) {
     }
 
     private final Map<String, Rule> calls = new HashMap<>();
@@ -61,7 +64,7 @@ public final class CryptoRules {
     private static Rule rule(Map<String, Object> r, String value) {
         Object arg = r.get("arg");
         return new Rule((String) r.get("id"), (String) r.get("scheme"),
-                arg == null ? null : arg.equals("last") ? -1 : (Integer) arg, value);
+                arg == null ? null : arg.equals("last") ? -1 : (Integer) arg, value, Boolean.TRUE.equals(r.get("textOnly")));
     }
 
     public Rule call(String owner, String method) {
@@ -80,7 +83,7 @@ public final class CryptoRules {
         }
         Rule all = symbols.get(owner);
         boolean known = all != null && read(all.scheme, name).stream().noneMatch(a -> a.primitive() == Primitive.UNKNOWN);
-        return known ? new Rule(all.id, all.scheme, null, name) : null;
+        return known ? new Rule(all.id, all.scheme, null, name, false) : null;
     }
 
     public Map<String, String> constants() {
@@ -112,12 +115,32 @@ public final class CryptoRules {
             case "publicKey" -> List.of(name.equals("ECIES") ? AlgorithmNames.cipher(name) : AlgorithmNames.keyPair(name));
             case "tlsGroup" -> List.of(tlsGroup(name));
             case "parameters" -> List.of(parameters(name));
+            case "service" -> List.of(service(name));
+            case "xmlUri" -> List.of(xmlUri(name));
             case "cipherSuite" -> {
                 List<Algorithm> parts = new ArrayList<>(AlgorithmNames.cipherSuite(name).values());
                 yield parts.isEmpty() ? List.of(AlgorithmNames.unknown(name)) : parts;
             }
             default -> throw new IllegalArgumentException("Unknown naming scheme: " + scheme);
         };
+    }
+
+    /** A provider service can be of any kind, so try each naming scheme in turn. */
+    private static Algorithm service(String name) {
+        return Stream.<Function<String, Algorithm>>of(AlgorithmNames::digest, AlgorithmNames::mac, AlgorithmNames::signature,
+                        CryptoRules::parameters, AlgorithmNames::kem)
+                .map(read -> read.apply(name)).filter(a -> a.primitive() != Primitive.UNKNOWN)
+                .findFirst().orElse(AlgorithmNames.unknown(name));
+    }
+
+    /** XML signature identifiers, such as {@code http://www.w3.org/2001/04/xmldsig-more#rsa-sha256}. */
+    private static Algorithm xmlUri(String uri) {
+        String name = uri.substring(uri.indexOf('#') + 1).toLowerCase(Locale.ROOT);
+        String[] parts = name.split("-");
+        if (parts.length == 1) {
+            return AlgorithmNames.digest(name);
+        }
+        return parts[0].equals("hmac") ? AlgorithmNames.mac("Hmac" + parts[1]) : AlgorithmNames.signature(parts[1] + "with" + parts[0]);
     }
 
     private static Algorithm parameters(String name) {

@@ -326,8 +326,10 @@ final class JavaLowering {
             case J.Return r -> {
                 if (r.getExpression() != null) {
                     Expr value = lower(r.getExpression());
-                    if (lambdaDepth == 0) {
+                    if (lambdaResults.isEmpty()) {
                         scope.method.returns.add(value);
+                    } else {
+                        lambdaResults.peek().add(value);
                     }
                 }
             }
@@ -357,7 +359,10 @@ final class JavaLowering {
         }
     }
 
-    private int lambdaDepth;
+    /** Return values of the lambdas being read, innermost first. */
+    private Deque<List<Expr>> lambdaResults = new ArrayDeque<>();
+    /** The object whose method is receiving the arguments being read, as in {@code names.forEach(...)}. */
+    private Expr receiver;
     private final Deque<List<Expr>> yields = new ArrayDeque<>();
 
     private void caseBody(J.Case c) {
@@ -506,24 +511,34 @@ final class JavaLowering {
     }
 
     private Expr lambda(J.Lambda l, int line) {
-        for (J p : l.getParameters().getParameters()) {
-            if (p instanceof J.VariableDeclarations v) {
-                v.getVariables().forEach(n -> scope.locals.put(n.getSimpleName(), declaredType(v, n)));
-            }
-        }
-        lambdaDepth++;
+        Expr source = receiver;
+        List<J> params = l.getParameters().getParameters();
+        List<Expr> results = new ArrayList<>();
+        lambdaResults.push(results);
         conditional(() -> {
-            if (l.getBody() instanceof Statement body && !(l.getBody() instanceof Expression)) {
+            for (J p : params) {
+                if (p instanceof J.VariableDeclarations v) {
+                    for (J.VariableDeclarations.NamedVariable n : v.getVariables()) {
+                        scope.locals.put(n.getSimpleName(), declaredType(v, n));
+                        if (params.size() == 1 && source != null) {
+                            // names.forEach(name -> ...): the parameter is one of the names.
+                            assign(n.getSimpleName(), false, new Expr.Element(source, null, line), line);
+                        }
+                    }
+                }
+            }
+            if (l.getBody() instanceof Expression body) {
+                results.add(lower(body));
+            } else if (l.getBody() instanceof Statement body) {
                 statement(body);
-            } else {
-                lower(l.getBody());
             }
         });
-        lambdaDepth--;
-        return new Expr.Unknown("a lambda", line);
+        lambdaResults.pop();
+        return new Expr.Lambda(results, line);
     }
 
     private Expr memberReference(J.MemberReference r, int line) {
+        Expr argument = receiver != null ? new Expr.Element(receiver, null, line) : new Expr.Unknown("a method reference", line);
         Expr target = null;
         String owner;
         String type = r.getContaining() instanceof J.Identifier || r.getContaining() instanceof J.FieldAccess
@@ -535,9 +550,9 @@ final class JavaLowering {
             owner = fqn(r.getContaining().getType());
         }
         Expr site = new Expr.Call(target, owner, r.getReference().getSimpleName(),
-                List.of(new Expr.Unknown("a method reference", line)), r.getMethodType() != null, line);
+                List.of(argument), r.getMethodType() != null, line);
         scope.method.sites.add(site);
-        return new Expr.Unknown("a method reference", line);
+        return new Expr.Lambda(List.of(site), line);
     }
 
     private Expr identifier(J.Identifier i) {
@@ -608,7 +623,10 @@ final class JavaLowering {
         } else if (owner == null) {
             owner = staticImports.getOrDefault(name, scope.unit.name);
         }
+        Expr outerReceiver = receiver;
+        receiver = target;
         List<Expr> args = args(m.getArguments());
+        receiver = outerReceiver;
         if (select == null && (name.equals("this") || name.equals("super"))) {
             String type = name.equals("this") || scope.unit.supertypes.isEmpty() ? scope.unit.name : scope.unit.supertypes.getFirst();
             Expr site = new Expr.New(type, args, true, line);
@@ -664,10 +682,13 @@ final class JavaLowering {
             }
             Scope here = scope;
             int savedOrder = order;
-            int savedLambda = lambdaDepth;
-            lambdaDepth = 0;
+            Deque<List<Expr>> savedResults = lambdaResults;
+            Expr savedReceiver = receiver;
+            lambdaResults = new ArrayDeque<>();
+            receiver = null;
             classBody(body, n.getBody(), null, line);
-            lambdaDepth = savedLambda;
+            lambdaResults = savedResults;
+            receiver = savedReceiver;
             scope = here;
             order = savedOrder;
             type = base;

@@ -1,0 +1,36 @@
+# Held-out set. Written after the scanner's rules were frozen (git tag holdout-freeze) and scored once before any
+# further change. Do not tune the scanner to this file; when a case here leads to a fix, the case moves to the lab
+# and a new one replaces it.
+
+AK501: {algorithms: [SHA3-512]}
+AK502: {algorithms: [SHA-512]}
+AK503: {algorithms: [SHA-384, MD5]}
+AK504: {algorithms: [SHA-1]}
+AK505: {algorithms: [SHA-512, SHA-256, MD5]}
+AK506: {algorithms: [MD5, SHA-1, SHA-256]}
+AK507: {algorithms: [3DES-CBC]}
+AK508: {algorithms: [RSA-4096]}
+AK509: {algorithms: [ECDSA-SHA-512, DSA-SHA-1]}
+AK510: {algorithms: [HMAC-SHA-384]}
+AK511: {algorithms: [RSASSA-PKCS1-SHA-256]}
+AK512: {algorithms: [HMAC-MD5]}
+AK513: {algorithms: [RC2-CBC]}
+AK514: {algorithms: [AES-GCM]}
+AK515: {algorithms: [ChaCha20, Blowfish-ECB]}
+AK516: {algorithms: [AES-192]}
+AK517: {algorithms: [AES-CTR, 3DES-ECB]}
+AK518: {algorithms: [AES-GCM, AES-ECB]}
+AK519: {algorithms: [EC-P-384]}
+AK520: {algorithms: [RSA-3072]}
+AK521: {algorithms: [ECDH-X448]}
+AK522: {algorithms: [ECDH-X25519]}
+AK523: {algorithms: [AES-CBC], certainty: partial}
+AK524: {algorithms: [RSASSA-PKCS1-SHA-1]}
+AK525: {algorithms: [3DES]}
+AK526: {algorithms: [RSASSA-PSS-SHA-512]}
+AK527: {algorithms: [HMAC-SHA-512]}
+AK528: {algorithms: [EdDSA]}
+AK529: {algorithms: [RSASSA-PKCS1-SHA-256]}
+AK530: {algorithms: [3DES]}
+AK531: {algorithms: [MD5]}
+AK532: {algorithms: [RSASSA-PKCS1-SHA-1]}

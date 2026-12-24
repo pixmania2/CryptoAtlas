@@ -3,6 +3,7 @@
 # scheme  how to read the algorithm name (see AlgorithmNames)
 # arg     which argument holds the name
 # value   a fixed name, when the call or type implies one
+# textOnly  report only when the name is text, because something else reports the other cases
 
 calls:
   # The Java platform
@@ -20,6 +21,9 @@ calls:
   - {id: jca-parameters, type: java.security.AlgorithmParameters, method: getInstance, arg: 0, scheme: parameters}
   - {id: jca-parameters, type: java.security.AlgorithmParameterGenerator, method: getInstance, arg: 0, scheme: parameters}
   - {id: jca-random, type: java.security.SecureRandom, method: getInstance, arg: 0, scheme: random}
+  - {id: jca-provider-service, type: java.security.Provider, method: getService, arg: 1, scheme: service}
+  # XML signatures. Constants such as SignatureMethod.RSA_SHA256 have their own rule below, so only plain text counts here.
+  - {id: xml-signature, type: javax.xml.crypto.dsig.XMLSignatureFactory, method: "newSignatureMethod|newDigestMethod", arg: 0, scheme: xmlUri, textOnly: true}
   # TLS
   - {id: tls-context, type: javax.net.ssl.SSLContext, method: getInstance, arg: 0, scheme: protocol}
   - {id: tls-protocols, type: javax.net.ssl.SSLSocket, method: setEnabledProtocols, arg: 0, scheme: protocol}

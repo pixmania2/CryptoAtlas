@@ -165,7 +165,7 @@ public final class CryptoFinder {
                 if (rule != null && project.unit(n.type()) == null) {
                     report(new Match(rule, "new " + n.type(), n, method, n.typed()), n.args());
                 } else if (EC_SPEC.equals(n.type()) && !usedSpecs.contains(n)) {
-                    report(new Match(new Rule("jca-curve", "tlsGroup", 0, null), "new " + n.type(), n, method, n.typed()), n.args());
+                    report(new Match(new Rule("jca-curve", "tlsGroup", 0, null, false), "new " + n.type(), n, method, n.typed()), n.args());
                 }
             }
             case Expr.Field f -> {
@@ -194,6 +194,9 @@ public final class CryptoFinder {
         List<Traced> names = new ArrayList<>();
         boolean open = flatten(result, names) || result.open();
         names.removeIf(t -> String.valueOf(((Const) t.value()).value()).isBlank()); // a placeholder, not an algorithm
+        if (names.isEmpty() && rule.textOnly()) {
+            return;
+        }
         if (names.isEmpty()) {
             String why = result.why() != null ? result.why() : "an object this version cannot read";
             add(match, AlgorithmNames.unknown(null), null, Resolution.UNRESOLVED,

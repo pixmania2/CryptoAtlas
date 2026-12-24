@@ -54,6 +54,10 @@ public sealed interface Expr {
     record Element(Expr collection, Expr index, int line) implements Expr {
     }
 
+    /** Code passed around as a value. {@code results} are the expressions it can return. */
+    record Lambda(List<Expr> results, int line) implements Expr {
+    }
+
     record This(String type, int line) implements Expr {
     }
 
