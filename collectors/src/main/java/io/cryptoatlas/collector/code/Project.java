@@ -124,7 +124,7 @@ public final class Project {
         return null;
     }
 
-    private Collection<CodeUnit> allSubtypes(String owner) {
+    Collection<CodeUnit> allSubtypes(String owner) {
         Map<String, CodeUnit> found = new LinkedHashMap<>();
         Deque<String> queue = new ArrayDeque<>();
         queue.add(owner == null ? "" : owner);

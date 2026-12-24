@@ -10,6 +10,7 @@ import io.cryptoatlas.collector.code.Evaluator.Symbol;
 import io.cryptoatlas.collector.code.Evaluator.Traced;
 import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.AlgorithmNames;
+import io.cryptoatlas.core.algorithm.Primitive;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.EvidenceLevel;
 import io.cryptoatlas.core.model.Finding;
@@ -18,6 +19,7 @@ import io.cryptoatlas.core.model.Resolution;
 import io.cryptoatlas.core.model.Step;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -46,7 +48,7 @@ public final class CryptoFinder {
     private final CryptoRules rules;
     private final Evaluator evaluator;
     private final Map<Expr, Set<Size>> sizes = new IdentityHashMap<>();
-    private final Set<Expr> usedSpecs = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<Expr> usedSpecs = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Finding> findings = new ArrayList<>();
     private final Map<String, Integer> repeats = new HashMap<>();
 
@@ -81,7 +83,7 @@ public final class CryptoFinder {
 
     /** Matches {@code generator.initialize(...)} to the {@code getInstance} call that made the generator. */
     private void collectSize(Expr site, Method method) {
-        if (!(site instanceof Expr.Call c) || !SIZED.contains(c.owner()) || c.target() == null || c.args().isEmpty()
+        if (!(site instanceof Expr.Call c) || c.owner() == null || !SIZED.contains(c.owner()) || c.target() == null || c.args().isEmpty()
                 || !(c.name().equals("initialize") || c.name().equals("init"))) {
             return;
         }
@@ -191,11 +193,19 @@ public final class CryptoFinder {
         Result result = evaluator.evaluate(args.get(index), match.method);
         List<Traced> names = new ArrayList<>();
         boolean open = flatten(result, names) || result.open();
+        names.removeIf(t -> String.valueOf(((Const) t.value()).value()).isBlank()); // a placeholder, not an algorithm
         if (names.isEmpty()) {
             String why = result.why() != null ? result.why() : "an object this version cannot read";
             add(match, AlgorithmNames.unknown(null), null, Resolution.UNRESOLVED,
                     List.of(new Step("depends on " + why, location(match))), false);
             return;
+        }
+        // Value tracking can carry a name to a call that would reject it, such as an HMAC name to a cipher. When
+        // other names at the same call do make sense, leave the impossible ones out and stop claiming certainty.
+        List<Traced> possible = names.stream().filter(t -> isKnown(rule, t)).toList();
+        if (!possible.isEmpty() && possible.size() < names.size()) {
+            names = possible;
+            open = true;
         }
         Set<Algorithm> seen = new LinkedHashSet<>();
         for (Traced t : names) {
@@ -208,6 +218,11 @@ public final class CryptoFinder {
                 }
             }
         }
+    }
+
+    private static boolean isKnown(Rule rule, Traced name) {
+        return CryptoRules.read(rule.scheme(), String.valueOf(((Const) name.value()).value())).stream()
+                .noneMatch(a -> a.primitive() == Primitive.UNKNOWN);
     }
 
     /** Collects text values, looking inside arrays and lists. Returns true if anything was left unknown. */

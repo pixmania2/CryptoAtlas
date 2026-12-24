@@ -180,7 +180,7 @@ public final class AlgorithmNames {
         if (n.startsWith("ELGAMAL")) {
             return Algorithm.of("ElGamal", Primitive.PUBLIC_KEY_ENCRYPTION);
         }
-        if (n.startsWith("CHACHA20")) {
+        if (n.startsWith("CHACHA")) {
             boolean aead = n.contains("POLY1305");
             return Algorithm.of("ChaCha20", aead ? Primitive.AUTHENTICATED_ENCRYPTION : Primitive.STREAM_CIPHER);
         }

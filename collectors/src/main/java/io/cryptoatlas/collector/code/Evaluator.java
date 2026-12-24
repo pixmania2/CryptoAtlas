@@ -132,10 +132,33 @@ public final class Evaluator {
         }
     }
 
-    /** Where an expression is being evaluated: the method, what its parameters are bound to, and {@code this}. */
-    public record Frame(Method method, Map<String, Bound> bindings, Value self) {
+    /**
+     * Where an expression is being evaluated: the method, what its parameters are bound to (null for "any caller"),
+     * and {@code this} (null for "any object"). Frames are compared by identity.
+     */
+    public static final class Frame {
+        final Method method;
+        final Map<String, Bound> bindings;
+        final Value self;
+
+        Frame(Method method, Map<String, Bound> bindings, Value self) {
+            this.method = method;
+            this.bindings = bindings;
+            this.self = self;
+        }
+
         public static Frame of(Method method) {
             return new Frame(method, null, null);
+        }
+
+        public Method method() {
+            return method;
+        }
+
+        /** Inside a method, {@code this} is at least known to be an object of the class being read. */
+        Value selfOrType() {
+            return self != null || method.name.equals("<clinit>") ? self
+                    : new Made(new Expr.This(method.owner.name, method.line), this);
         }
     }
 
@@ -257,6 +280,13 @@ public final class Evaluator {
         }
         try {
             List<Project.CallSite> callers = project.callers(method);
+            String selfType = typeOf(frame.self);
+            boolean inherited = selfType != null && method.name.equals("<init>") && !selfType.equals(method.owner.name)
+                    && project.isSubtype(selfType, method.owner.name);
+            if (inherited) {
+                // An object of a subclass gets here only through its own super(...) call.
+                callers = callers.stream().filter(c -> project.isSubtype(selfType, c.caller().owner.name)).toList();
+            }
             if (callers.isEmpty()) {
                 return Result.unknown("the argument " + param.name() + " of " + method.symbol() + ", which nothing here calls");
             }
@@ -269,7 +299,8 @@ public final class Evaluator {
                 }
                 boolean spread = method.varargs && index == method.params.size() - 1 && call.args().size() != method.params.size();
                 Expr value = spread ? new Expr.ArrayOf(call.args().subList(index, call.args().size()), call.line()) : arg;
-                Result r = eval(value, Frame.of(call.caller()), depth + 1)
+                Frame outer = inherited ? new Frame(call.caller(), null, frame.self) : Frame.of(call.caller());
+                Result r = eval(value, outer, depth + 1)
                         .via(step("passed to " + method.symbol() + " as " + param.name(), call.caller(), call.line()));
                 if (call.caller().owner.test) {
                     test = test.or(r.inTest(true));
@@ -301,14 +332,14 @@ public final class Evaluator {
             return Result.of(new Symbol(owner.name, f.name()));
         }
         if (f.target() == null || f.target() instanceof Expr.This) {
-            return fieldOf(owner, f.name(), frame.self, depth);
+            return fieldOf(owner, f.name(), frame.selfOrType(), depth);
         }
         return eval(f.target(), frame, depth + 1).map(object -> fieldOf(owner, f.name(), object, depth + 1));
     }
 
     /** Values of a field. When {@code self} is known, its own constructor arguments are used, not everyone's. */
     private Result fieldOf(CodeUnit owner, String name, Value self, int depth) {
-        Object key = List.of("field", owner.name, name, self == null ? "any" : self);
+        Object key = List.of("field", owner.name, name, identity(self));
         if (!active.add(key)) {
             return Result.NOTHING;
         }
@@ -321,11 +352,19 @@ public final class Evaluator {
                 result = eval(def.initializer(), Frame.of(initializer(owner)), depth + 1);
                 found = true;
             }
-            for (Method m : owner.methods) {
+            List<Method> writers = new ArrayList<>(owner.methods);
+            for (CodeUnit subtype : project.allSubtypes(owner.name)) {
+                boolean hidden = subtype.fields.stream().anyMatch(f -> f.name().equals(name));
+                boolean related = self == null || project.isSubtype(typeOf(self), subtype.name) || project.isSubtype(subtype.name, typeOf(self));
+                if (!hidden && related) {
+                    writers.addAll(subtype.methods);
+                }
+            }
+            for (Method m : writers) {
                 for (Assignment a : m.assignments) {
                     if (a.field() && a.target().equals(name)) {
                         found = true;
-                        Frame in = m.name.equals("<init>") ? construction(m, self) : Frame.of(m);
+                        Frame in = m.name.equals("<init>") ? construction(m, self) : new Frame(m, null, self);
                         if (in != null) {
                             result = result.or(eval(a.value(), in, depth + 1));
                         }
@@ -362,9 +401,22 @@ public final class Evaluator {
             args = c.args();
             outer = Frame.of(initializer(constructor.owner));
         } else {
-            return Frame.of(constructor);
+            return new Frame(constructor, null, self);
         }
         return constructor.accepts(args.size()) ? new Frame(constructor, bind(constructor, args, outer), self) : null;
+    }
+
+    private static Object identity(Value self) {
+        return self instanceof Made m ? System.identityHashCode(m.by) : self == null ? "any" : self;
+    }
+
+    private static String typeOf(Value value) {
+        return switch (value) {
+            case Made(Expr.New n, Frame f) -> n.type();
+            case Made(Expr.This t, Frame f) -> t.type();
+            case Symbol s -> s.owner();
+            case null, default -> null;
+        };
     }
 
     private static Map<String, Bound> bind(Method method, List<Expr> args, Frame frame) {
@@ -524,7 +576,8 @@ public final class Evaluator {
                     }
                 }
                 if (selves.isEmpty()) {
-                    selves.add(receiver == null ? frame.self : null);
+                    Value self = receiver == null ? frame.selfOrType() : null;
+                    selves.add(self != null && madeBy(self, m) ? self : null);
                 }
                 if (m.returns.isEmpty()) {
                     boolean isAbstract = targets.size() > 1;
@@ -546,13 +599,7 @@ public final class Evaluator {
 
     /** True when an object can run {@code method}: it is of the declaring type or a subtype of it. */
     private boolean madeBy(Value value, Method method) {
-        String type = switch (value) {
-            case Made(Expr.New n, Frame f) -> n.type();
-            case Made(Expr.This t, Frame f) -> t.type();
-            case Symbol s -> s.owner();
-            default -> null;
-        };
-        return project.isSubtype(type, method.owner.name);
+        return project.isSubtype(typeOf(value), method.owner.name);
     }
 
     private Result libraryCall(Expr.Call c, Frame frame, int depth) {
@@ -736,7 +783,7 @@ public final class Evaluator {
         List<Expr> args = c.args();
         if (args.isEmpty()) {
             return switch (c.name()) {
-                case "toString", "intern", "get", "orElseThrow", "intValue" -> Result.of(new Const(text));
+                case "toString", "intern", "toCharArray", "get", "orElseThrow", "intValue" -> Result.of(new Const(text));
                 case "trim", "strip" -> Result.of(new Const(text.strip()));
                 case "toUpperCase" -> Result.of(new Const(text.toUpperCase(Locale.ROOT)));
                 case "toLowerCase" -> Result.of(new Const(text.toLowerCase(Locale.ROOT)));
