@@ -591,7 +591,8 @@ final class JavaLowering {
         String name = i.getSimpleName();
         int line = line(i);
         if (name.equals("this") || name.equals("super")) {
-            return new Expr.This(scope.unit.name, line);
+            boolean parent = name.equals("super") && !scope.unit.supertypes.isEmpty();
+            return new Expr.This(parent ? scope.unit.supertypes.getFirst() : scope.unit.name, line);
         }
         if (isLocal(name)) {
             return new Expr.Local(name, here(), line);

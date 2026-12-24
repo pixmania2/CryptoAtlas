@@ -105,6 +105,12 @@ public final class Project {
         return found;
     }
 
+    /** The one implementation {@code super.name()} runs, whatever subtypes do. */
+    List<Method> inherited(String owner, String name, int argumentCount) {
+        Method method = declared(owner, name, argumentCount, new HashSet<>());
+        return method == null ? List.of() : List.of(method);
+    }
+
     private Method declared(String owner, String name, int argumentCount, Set<String> seen) {
         CodeUnit unit = unit(owner);
         if (unit == null || !seen.add(owner)) {

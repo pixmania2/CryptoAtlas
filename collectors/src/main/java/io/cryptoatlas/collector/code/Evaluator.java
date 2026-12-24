@@ -552,7 +552,7 @@ public final class Evaluator {
     }
 
     private Result call(Expr.Call c, Frame frame, int depth) {
-        List<Method> targets = project.targets(c.owner(), c.name(), c.args().size());
+        List<Method> targets = targets(c, frame);
         if (!targets.isEmpty()) {
             return projectCall(c, targets, frame, depth);
         }
@@ -568,6 +568,24 @@ public final class Evaluator {
                     : known;
         }
         return libraryCall(c, frame, depth);
+    }
+
+    /**
+     * Implementations a call can reach. A call on {@code this} only reaches the class being read and its subclasses,
+     * even when a class further up declares the method, so siblings are left out.
+     */
+    private List<Method> targets(Expr.Call c, Frame frame) {
+        String here = frame.method.owner.name;
+        if (c.target() instanceof Expr.This t && !t.type().equals(here) && project.isSubtype(here, t.type())) {
+            return project.inherited(t.type(), c.name(), c.args().size());
+        }
+        if (c.target() == null || c.target() instanceof Expr.This) {
+            String self = typeOf(frame.selfOrType());
+            if (self != null && project.isSubtype(self, c.owner())) {
+                return project.targets(self, c.name(), c.args().size());
+            }
+        }
+        return project.targets(c.owner(), c.name(), c.args().size());
     }
 
     private Result projectCall(Expr.Call c, List<Method> targets, Frame frame, int depth) {

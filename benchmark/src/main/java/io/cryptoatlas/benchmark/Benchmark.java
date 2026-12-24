@@ -32,7 +32,7 @@ public final class Benchmark {
 
     private static final Pattern MARKER = Pattern.compile("// (AK\\d+)");
 
-    private record Item(String id, String algorithm, boolean test) implements Comparable<Item> {
+    record Item(String id, String algorithm, boolean test) implements Comparable<Item> {
         @Override
         public int compareTo(Item o) {
             return toString().compareTo(o.toString());
@@ -44,6 +44,34 @@ public final class Benchmark {
         }
     }
 
+    /** The result of one run. Percentages are of expected items (caught) and of reported items (correct). */
+    record Score(int places, Set<Item> expected, Set<Item> found, List<String> wrongCertainty, ScanResult result) {
+
+        Set<Item> missed() {
+            Set<Item> missed = new TreeSet<>(expected);
+            missed.removeAll(found);
+            return missed;
+        }
+
+        Set<Item> extra() {
+            Set<Item> extra = new TreeSet<>(found);
+            extra.removeAll(expected);
+            return extra;
+        }
+
+        int hits() {
+            return expected.size() - missed().size();
+        }
+
+        double caught() {
+            return 100.0 * hits() / expected.size();
+        }
+
+        double correct() {
+            return found.isEmpty() ? 0 : 100.0 * hits() / found.size();
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         List<String> options = List.of(args);
         Path folder = Path.of(args[0]);
@@ -52,6 +80,24 @@ public final class Benchmark {
 
         List<Path> jars = libraries
                 ? LocalLibraries.find(folder, Path.of(System.getProperty("user.home"), ".m2", "repository")) : List.of();
+        Score score = score(folder, jars);
+
+        System.out.printf("%s, library types %s%n", folder.getFileName(), libraries ? "available (" + jars.size() + " jars)" : "missing");
+        System.out.printf("  expected %d items at %d places, reported %d%n", score.expected().size(), score.places(), score.found().size());
+        System.out.printf("  caught   %.1f%% (%d of %d)%n", score.caught(), score.hits(), score.expected().size());
+        System.out.printf("  correct  %.1f%% (%d of %d)%n", score.correct(), score.hits(), score.found().size());
+        System.out.printf("  time     %.1f s%n", score.result().durationMillis() / 1000.0);
+        score.missed().forEach(i -> System.out.println("  missed   " + i));
+        score.extra().forEach(i -> System.out.println("  extra    " + i));
+        score.wrongCertainty().forEach(i -> System.out.println("  certainty " + i));
+        score.result().coverage().failedFiles().forEach(f -> System.out.println("  unreadable " + f));
+        if (score.caught() < limit || score.correct() < limit) {
+            System.err.println("Below the required " + limit + "%");
+            System.exit(1);
+        }
+    }
+
+    static Score score(Path folder, List<Path> jars) throws IOException {
         ScanResult result = new JavaCollector(jars, message -> { }).scan(folder, "benchmark");
         Map<String, String> markers = markers(folder);
         Set<Item> expected = new TreeSet<>();
@@ -70,27 +116,7 @@ public final class Benchmark {
                 wrongCertainty.add(id + ": expected " + wanted + ", got " + f.resolution().name().toLowerCase());
             }
         }
-        Set<Item> missed = new TreeSet<>(expected);
-        missed.removeAll(found);
-        Set<Item> extra = new TreeSet<>(found);
-        extra.removeAll(expected);
-        int hits = expected.size() - missed.size();
-        double recall = 100.0 * hits / expected.size();
-        double precision = found.isEmpty() ? 0 : 100.0 * hits / found.size();
-
-        System.out.printf("%s, library types %s%n", folder.getFileName(), libraries ? "available (" + jars.size() + " jars)" : "missing");
-        System.out.printf("  expected %d items at %d places, reported %d%n", expected.size(), certainty.size(), found.size());
-        System.out.printf("  caught   %.1f%% (%d of %d)%n", recall, hits, expected.size());
-        System.out.printf("  correct  %.1f%% (%d of %d)%n", precision, hits, found.size());
-        System.out.printf("  time     %.1f s%n", result.durationMillis() / 1000.0);
-        missed.forEach(i -> System.out.println("  missed   " + i));
-        extra.forEach(i -> System.out.println("  extra    " + i));
-        wrongCertainty.forEach(i -> System.out.println("  certainty " + i));
-        result.coverage().failedFiles().forEach(f -> System.out.println("  unreadable " + f));
-        if (recall < limit || precision < limit) {
-            System.err.println("Below the required " + limit + "%");
-            System.exit(1);
-        }
+        return new Score(certainty.size(), expected, found, wrongCertainty, result);
     }
 
     private static Map<String, String> markers(Path folder) throws IOException {
