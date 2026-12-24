@@ -333,6 +333,9 @@ public final class KeyFiles {
 
     private static Algorithm sshKey(Wire key) {
         String type = new String(key.next(), StandardCharsets.US_ASCII);
+        if (type.contains("-cert-v01@")) {
+            key.next(); // an SSH certificate puts a random value before the key
+        }
         if (type.equals("ssh-rsa")) {
             key.next();
             return rsa(new BigInteger(key.next()));

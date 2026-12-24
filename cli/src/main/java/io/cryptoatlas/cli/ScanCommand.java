@@ -71,7 +71,7 @@ final class ScanCommand implements Callable<Integer> {
         section(console, result, "@|bold,red Weak today|@", weak);
         section(console, result, "@|bold,yellow Breakable by a quantum computer|@", quantum);
         section(console, result, "@|bold,yellow Withdrawn by current standards|@", old);
-        section(console, result, "@|bold,magenta Algorithm not known from source|@", unknown);
+        section(console, result, "@|bold,magenta Algorithm not known|@", unknown);
         if (all) {
             section(console, result, "@|bold,green No known problem|@", rest);
         }
@@ -133,7 +133,7 @@ final class ScanCommand implements Callable<Integer> {
             console.println("  could not read " + coverage.failedFiles().size() + " files, first: " + coverage.failedFiles().getFirst());
         }
         if (!coverage.reducedConfidence().isEmpty()) {
-            console.println("  " + coverage.reducedConfidence().size() + " files use libraries that were not available, so imports were used instead of types");
+            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file uses" : " files use") + " libraries that were not available, so imports were used instead of types");
         }
         List<LibraryUse> libraries = coverage.libraries();
         if (!libraries.isEmpty()) {

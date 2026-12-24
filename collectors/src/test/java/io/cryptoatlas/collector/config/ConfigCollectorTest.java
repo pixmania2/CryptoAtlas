@@ -69,6 +69,20 @@ class ConfigCollectorTest {
     }
 
     @Test
+    void readsTheKeyInsideAnSshCertificate() throws Exception {
+        java.io.ByteArrayOutputStream blob = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream out = new java.io.DataOutputStream(blob);
+        for (String field : List.of("ecdsa-sha2-nistp384-cert-v01@openssh.com", "a random value", "nistp384", "the point")) {
+            out.writeInt(field.length());
+            out.writeBytes(field);
+        }
+        Files.writeString(folder.resolve("host-cert.pub"), "ecdsa-sha2-nistp384-cert-v01@openssh.com "
+                + java.util.Base64.getEncoder().encodeToString(blob.toByteArray()) + " host");
+
+        assertEquals(List.of("EC-P-384"), names());
+    }
+
+    @Test
     void wordsThatOnlyLookLikeAlgorithmsAreIgnored() throws Exception {
         Files.writeString(folder.resolve("application.yml"), """
                 routing: {algorithm: round-robin}
