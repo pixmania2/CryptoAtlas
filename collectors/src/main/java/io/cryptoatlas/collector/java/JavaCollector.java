@@ -105,6 +105,9 @@ public final class JavaCollector {
 
     private Stream<SourceFile> parse(List<Path> files, Path root) {
         ExecutionContext context = new InMemoryExecutionContext(error -> { });
+        // The parser refuses a file it cannot reprint exactly, which a tab inside a comment is enough to cause.
+        // That matters when rewriting code, not when reading it.
+        context.putMessage(ExecutionContext.REQUIRE_PRINT_EQUALS_INPUT, false);
         return JavaParser.fromJavaVersion().classpath(classpath).logCompilationWarningsAndErrors(false).build()
                 .parse(files, root, context);
     }

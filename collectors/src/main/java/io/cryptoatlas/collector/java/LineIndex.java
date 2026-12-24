@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * Finds the line of every syntax tree node. OpenRewrite trees do not store positions, but they print back to
- * exactly the original text, so counting line breaks while printing gives them.
+ * the original text, so counting line breaks while printing gives them. A few comments come back with different
+ * spacing, but never with different line breaks.
  */
 final class LineIndex extends JavaPrinter<Integer> {
 
