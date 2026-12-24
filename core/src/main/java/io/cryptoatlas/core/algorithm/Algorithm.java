@@ -50,6 +50,10 @@ public record Algorithm(
         return AlgorithmStatus.classical(this);
     }
 
+    public Verdict verdict() {
+        return Verdict.of(this);
+    }
+
     /** Short human name, such as {@code RSASSA-PKCS1-SHA-256} or {@code AES-ECB}. */
     public String displayName() {
         if (keyBits != null && (family.equals("SHA-2") || family.equals("SHA-3"))) {

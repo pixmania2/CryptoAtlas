@@ -432,7 +432,7 @@ public final class ConfigCollector {
         boolean unknown = e.algorithm().primitive() == Primitive.UNKNOWN;
         Finding f = finding("key-file", e.what(), e.algorithm(), unknown ? null : e.algorithm().displayName(),
                 unknown ? Resolution.UNRESOLVED : Resolution.RESOLVED, path, line);
-        String detail = e.what() + (e.fingerprint() == null ? "" : ", public key SHA-256 " + e.fingerprint());
+        String detail = Evidence.withPublicKey(e.what(), e.fingerprint());
         findings.add(f.withProof(List.of(new Evidence(EvidenceLevel.CONFIGURED, detail, f.location()))));
     }
 

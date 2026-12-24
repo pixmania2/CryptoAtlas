@@ -2,6 +2,7 @@ package io.cryptoatlas.core.join;
 
 import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.AlgorithmNames;
+import io.cryptoatlas.core.model.Component;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.Evidence;
 import io.cryptoatlas.core.model.EvidenceLevel;
@@ -105,8 +106,8 @@ class EvidenceJoinerTest {
         Finding setting = setting("setting-protocol", AlgorithmNames.protocol("TLSv1.3"), "TLSv1.3");
         Finding same = served("TLS version", AlgorithmNames.protocol("TLSv1.3"));
         Finding older = served("TLS version", AlgorithmNames.protocol("TLSv1.2"));
-        EvidenceJoiner.Service pay = new EvidenceJoiner.Service("pay", List.of("app"), List.of("tls://pay:443"));
-        EvidenceJoiner.Service other = new EvidenceJoiner.Service("other", List.of("elsewhere"), List.of("tls://pay:443"));
+        Component pay = new Component("pay", Component.Kind.SERVICE, List.of("app"), List.of("tls://pay:443"), List.of());
+        Component other = new Component("other", Component.Kind.SERVICE, List.of("elsewhere"), List.of("tls://pay:443"), List.of());
 
         assertEquals(0, joiner().config(List.of(setting)).network(List.of(same)).compare(List.of(pay)).result().conflicts().size());
         assertEquals(1, joiner().config(List.of(setting)).network(List.of(same, older)).compare(List.of(pay)).result().conflicts().size());

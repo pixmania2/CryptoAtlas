@@ -5,6 +5,7 @@ import io.cryptoatlas.core.algorithm.AlgorithmNames;
 
 import javax.crypto.SecretKey;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -92,12 +93,12 @@ public final class KeyFiles {
                 switch (m.group(1)) {
                     case "CERTIFICATE", "TRUSTED CERTIFICATE", "X509 CERTIFICATE" -> entries.addAll(certificate(der, line));
                     case "RSA PRIVATE KEY" -> entries.add(encrypted ? locked("RSA private key", AlgorithmNames.keyPair("RSA"), line)
-                            : new Entry("private key", rsa(new Der(der).sequence().skip().integer()), null, line));
+                            : new Entry("private key", rsa(new Der(der).sequence().skip().integer()), publicPart(RSA_ID, der), line));
                     case "EC PRIVATE KEY" -> entries.add(encrypted ? locked("EC private key", AlgorithmNames.keyPair("EC"), line)
-                            : new Entry("private key", sec1(der), null, line));
+                            : new Entry("private key", sec1(der), publicPart(null, der), line));
                     case "DSA PRIVATE KEY" -> entries.add(new Entry("private key", encrypted ? AlgorithmNames.keyPair("DSA")
                             : AlgorithmNames.keyPair("DSA").withKeyBits(new Der(der).sequence().skip().integer().bitLength()), null, line));
-                    case "PRIVATE KEY" -> entries.add(new Entry("private key", pkcs8(der), null, line));
+                    case "PRIVATE KEY" -> entries.add(new Entry("private key", pkcs8(der), publicPart(der), line));
                     case "ENCRYPTED PRIVATE KEY" -> entries.add(locked("encrypted private key", AlgorithmNames.unknown(null), line));
                     case "OPENSSH PRIVATE KEY" -> entries.add(new Entry("SSH private key", openssh(der), null, line));
                     case "PUBLIC KEY" -> entries.add(new Entry("public key", spki(der), fingerprint(der), line));
@@ -308,6 +309,56 @@ public final class KeyFiles {
     private static Algorithm sec1(byte[] der) {
         Der key = new Der(der).sequence().skip().skip();
         return key.isContext(0) ? ec(key.context().objectId()) : AlgorithmNames.keyPair("EC");
+    }
+
+    // ---------------------------------------------------------------- which public key a private key belongs to
+
+    private static final byte[] RSA_ID = HexFormat.of().parseHex("300d06092a864886f70d0101010500");
+    private static final byte[] EC_ID = HexFormat.of().parseHex("06072a8648ce3d0201");
+
+    private static String publicPart(byte[] pkcs8) {
+        Der info = new Der(pkcs8).sequence().skip();
+        byte[] algorithm = info.raw();
+        String id = new Der(algorithm).sequence().objectId();
+        return isRsa(id) || "EC".equals(KEY_TYPES.get(id)) ? publicPart(algorithm, info.octets()) : null;
+    }
+
+    /**
+     * Fingerprint of the public half that is stored next to the secret, written as a certificate would write it, so
+     * that the two can be matched. Nothing secret goes into it.
+     *
+     * @param algorithm the key's algorithm; null when an EC key names its curve itself
+     */
+    private static String publicPart(byte[] algorithm, byte[] key) {
+        Der parts = new Der(key).sequence().skip();
+        if (algorithm == RSA_ID || algorithm != null && isRsa(new Der(algorithm).sequence().objectId())) {
+            return fingerprint(wrap(0x30, algorithm, wrap(0x03, new byte[1], wrap(0x30, parts.raw(), parts.raw()))));
+        }
+        parts.skip();
+        if (parts.isContext(0)) {
+            byte[] curve = parts.context().raw();
+            algorithm = algorithm != null ? algorithm : wrap(0x30, EC_ID, curve);
+        }
+        return algorithm == null || !parts.isContext(1) ? null
+                : fingerprint(wrap(0x30, algorithm, wrap(0x03, new byte[1], parts.context().bits())));
+    }
+
+    private static byte[] wrap(int tag, byte[]... contents) {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (byte[] c : contents) {
+            body.writeBytes(c);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(tag);
+        if (body.size() < 128) {
+            out.write(body.size());
+        } else if (body.size() < 256) {
+            out.writeBytes(new byte[]{(byte) 0x81, (byte) body.size()});
+        } else {
+            out.writeBytes(new byte[]{(byte) 0x82, (byte) (body.size() >> 8), (byte) body.size()});
+        }
+        out.writeBytes(body.toByteArray());
+        return out.toByteArray();
     }
 
     private static List<Entry> request(byte[] der, int line) {

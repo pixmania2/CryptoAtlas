@@ -1,7 +1,6 @@
 package io.cryptoatlas.cli;
 
-import io.cryptoatlas.core.algorithm.ClassicalStatus;
-import io.cryptoatlas.core.algorithm.QuantumStatus;
+import io.cryptoatlas.core.algorithm.Verdict;
 import io.cryptoatlas.core.export.CbomWriter;
 import io.cryptoatlas.core.export.ReportWriter;
 import io.cryptoatlas.core.export.SarifWriter;
@@ -62,11 +61,11 @@ final class ScanCommand implements Callable<Integer> {
     }
 
     private void print(PrintWriter console, ScanResult result, int hiddenTests) {
-        Predicate<Finding> weak = f -> f.algorithm().classical() == ClassicalStatus.BROKEN;
-        Predicate<Finding> quantum = weak.negate().and(f -> f.algorithm().quantum() == QuantumStatus.VULNERABLE);
-        Predicate<Finding> old = weak.negate().and(quantum.negate()).and(f -> f.algorithm().classical() == ClassicalStatus.DEPRECATED);
-        Predicate<Finding> unknown = f -> f.algorithm().quantum() == QuantumStatus.UNKNOWN;
-        Predicate<Finding> rest = weak.or(quantum).or(old).or(unknown).negate();
+        Predicate<Finding> weak = is(Verdict.WEAK);
+        Predicate<Finding> quantum = is(Verdict.QUANTUM);
+        Predicate<Finding> old = is(Verdict.WITHDRAWN);
+        Predicate<Finding> unknown = is(Verdict.UNKNOWN);
+        Predicate<Finding> rest = is(Verdict.OK);
 
         section(console, result, "@|bold,red Weak today|@", weak);
         section(console, result, "@|bold,yellow Breakable by a quantum computer|@", quantum);
@@ -122,6 +121,10 @@ final class ScanCommand implements Callable<Integer> {
             c.sides().forEach(e -> console.println("    " + e.level().name().toLowerCase() + ": " + e.detail() + "  " + e.location()));
         }
         console.println();
+    }
+
+    private static Predicate<Finding> is(Verdict verdict) {
+        return f -> f.algorithm().verdict() == verdict;
     }
 
     private static long count(ScanResult result, Predicate<Finding> filter) {

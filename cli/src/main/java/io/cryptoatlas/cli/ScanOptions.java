@@ -1,6 +1,7 @@
 package io.cryptoatlas.cli;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.core.Product;
 import io.cryptoatlas.core.model.ScanResult;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -51,6 +52,6 @@ final class ScanOptions {
             }
         }
         ProjectScan.Options options = new ProjectScan.Options(classpath, mavenRepository, !sourceOnly, recordings, probe);
-        return new ProjectScan(options, System.err::println).run(folder, Atlas.VERSION);
+        return new ProjectScan(options, System.err::println).run(folder, Product.VERSION);
     }
 }

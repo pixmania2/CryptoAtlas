@@ -11,12 +11,16 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.Base64;
 import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Accuracy is measured by the benchmark module. These tests cover the promises around it. */
@@ -66,6 +70,24 @@ class ConfigCollectorTest {
             Files.write(folder.resolve(i + "-" + sample.getFileName()), java.util.Arrays.copyOf(bytes, i % 5 == 0 ? bytes.length / 2 : bytes.length));
         }
         assertDoesNotThrow(() -> new ConfigCollector().scan(folder));
+    }
+
+    @Test
+    void matchesAPrivateKeyWithItsPublicKey() throws Exception {
+        for (String[] kind : new String[][]{{"RSA", "1024"}, {"RSA", "4096"}, {"EC", "256"}, {"EC", "521"}}) {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(kind[0]);
+            generator.initialize(Integer.parseInt(kind[1]));
+            KeyPair pair = generator.generateKeyPair();
+            byte[] secret = pair.getPrivate().getEncoded();
+            String text = "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(secret) + "\n-----END PRIVATE KEY-----\n";
+            String expected = KeyFiles.fingerprint(pair.getPublic().getEncoded());
+
+            // Java leaves the public point out of EC keys, so then there is nothing to match.
+            assertEquals(kind[0].equals("RSA") ? expected : null, KeyFiles.pem(text).entries().getFirst().fingerprint());
+        }
+        ScanResult lab = new ProjectScan(new ProjectScan.Options(List.of(), Path.of("missing"), false, List.of(), false), m -> { }).run(LAB, "test");
+        assertEquals(1, lab.findings().stream().filter(f -> f.location().path().startsWith("deploy/keys/server.")).map(Finding::publicKey).distinct().count());
+        assertNotNull(lab.findings().stream().filter(f -> f.location().path().endsWith("partner-ec.pem")).findFirst().orElseThrow().publicKey());
     }
 
     @Test
