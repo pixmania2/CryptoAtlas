@@ -1,0 +1,71 @@
+# Every planted use of cryptography, written by reading the code, not by running the scanner.
+#
+# The id matches a "// AKnnn" comment on the line of the call. The scanner ignores comments.
+# algorithms  everything that can reach the call, in Crypto Atlas display names
+# certainty   resolved, partial (other values are possible) or unresolved
+# test        algorithms at this call that only test code uses
+# A finding on a line with no id counts as a mistake by the scanner.
+
+AK001: {algorithms: [SHA-256, MD5], test: [SHA-224]}
+AK002: {algorithms: [RSA-2048]}
+AK003: {algorithms: [RSA-1024]}
+AK004: {algorithms: [EC-P-256]}
+AK005: {algorithms: [ECDH-X25519]}
+AK006: {algorithms: [ML-DSA-65]}
+AK007: {algorithms: [AES-GCM, 3DES-ECB]}
+AK010: {algorithms: [TLS-1.2]}
+AK011: {algorithms: [TLS-1.1, TLS-1.2]}
+AK012: {algorithms: [RSAES-PKCS1, AES-128-CBC]}
+AK013: {algorithms: [TLS-1.3]}
+AK014: {algorithms: [AES-256-GCM]}
+AK015: {algorithms: [ML-KEM-768, ECDH-X25519]}
+AK016: {algorithms: [HMAC-SHA-256, HMAC-SHA-1]}
+AK017: {algorithms: [HMAC-SHA-256, HMAC-SHA-1]}
+AK018: {algorithms: [HMAC-SHA-256]}
+AK019: {algorithms: [HMAC-SHA-256]}
+AK020: {algorithms: [ECDSA-SHA-256, RSASSA-PKCS1-SHA-256, RSASSA-PKCS1-SHA-1]}
+AK021: {algorithms: [RSASSA-PSS]}
+AK022: {algorithms: [EdDSA-Ed25519]}
+AK023: {algorithms: [MD5]}
+AK024: {algorithms: [SHA-1]}
+AK030: {algorithms: [ECDSA-P-256-SHA-256]}
+AK031: {algorithms: [RSASSA-PKCS1-SHA-256]}
+AK032: {algorithms: [HMAC-SHA-256]}
+AK033: {algorithms: [RSASSA-PSS-SHA-256]}
+AK034: {algorithms: [RSAES-OAEP]}
+AK035: {algorithms: [AES-256-GCM]}
+AK036: {algorithms: [bcrypt]}
+AK037: {algorithms: [PBKDF2-SHA-1]}
+AK038: {algorithms: [ECDH]}
+AK039: {algorithms: [FFDH]}
+AK040: {algorithms: [EC, RSA]}
+AK041: {algorithms: [ECDSA-SHA-384]}
+AK042: {algorithms: [SHA-512]}
+AK043: {algorithms: [SHA-1], certainty: partial}
+AK044: {algorithms: [SHA3-256]}
+AK050: {algorithms: [AES-GCM]}
+AK051: {algorithms: [AES-256]}
+AK052: {algorithms: [AES]}
+AK053: {algorithms: [AES-ECB]}
+AK054: {algorithms: [DES-CBC]}
+AK055: {algorithms: [RC4]}
+AK056: {algorithms: [SHA-1]}
+AK057: {algorithms: [SHA-256]}
+AK058: {algorithms: [AES]}
+AK059: {algorithms: [RSA]}
+AK060: {algorithms: [RSA]}
+AK061: {algorithms: [EdDSA-Ed25519]}
+AK062: {algorithms: [ECDSA]}
+AK070: {algorithms: [Blowfish-CBC, AES-CBC]}
+AK071: {algorithms: [ChaCha20]}
+AK072: {algorithms: [RSAES-PKCS1, RSAES-OAEP]}
+AK073: {algorithms: [AES-CTR, AES-CCM]}
+AK074: {algorithms: [SHA-384], certainty: partial}
+AK075: {certainty: unresolved}
+AK076: {algorithms: [SHA-256], certainty: partial}
+AK077: {algorithms: [RSASSA-PKCS1-SHA-512, ML-DSA]}
+AK078: {algorithms: [ML-DSA]}
+AK079: {algorithms: [DSA-SHA-256]}
+AK080: {algorithms: [SHA1PRNG]}
+AK081: {certainty: unresolved}
+AK090: {test: [MD2]}

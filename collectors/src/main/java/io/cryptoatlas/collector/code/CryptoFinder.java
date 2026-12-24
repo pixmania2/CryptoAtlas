@@ -1,0 +1,255 @@
+package io.cryptoatlas.collector.code;
+
+import io.cryptoatlas.collector.code.CodeUnit.Method;
+import io.cryptoatlas.collector.code.CryptoRules.Rule;
+import io.cryptoatlas.collector.code.Evaluator.Const;
+import io.cryptoatlas.collector.code.Evaluator.Items;
+import io.cryptoatlas.collector.code.Evaluator.Made;
+import io.cryptoatlas.collector.code.Evaluator.Result;
+import io.cryptoatlas.collector.code.Evaluator.Symbol;
+import io.cryptoatlas.collector.code.Evaluator.Traced;
+import io.cryptoatlas.core.algorithm.Algorithm;
+import io.cryptoatlas.core.algorithm.AlgorithmNames;
+import io.cryptoatlas.core.model.CodeContext;
+import io.cryptoatlas.core.model.EvidenceLevel;
+import io.cryptoatlas.core.model.Finding;
+import io.cryptoatlas.core.model.Location;
+import io.cryptoatlas.core.model.Resolution;
+import io.cryptoatlas.core.model.Step;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Applies the rules to a lowered project and turns each match into findings. */
+public final class CryptoFinder {
+
+    private static final String KEY_PAIR_GENERATOR = "java.security.KeyPairGenerator";
+    private static final String EC_SPEC = "java.security.spec.ECGenParameterSpec";
+    private static final String NAMED_SPEC = "java.security.spec.NamedParameterSpec";
+    private static final Set<String> SIZED = Set.of(KEY_PAIR_GENERATOR, "javax.crypto.KeyGenerator",
+            "java.security.AlgorithmParameterGenerator", "java.security.AlgorithmParameters");
+
+    /** A key size, or a named curve or parameter set. */
+    private record Size(Integer bits, String named) {
+    }
+
+    private record Match(Rule rule, String api, Expr site, Method method, boolean typed) {
+    }
+
+    private final Project project;
+    private final CryptoRules rules;
+    private final Evaluator evaluator;
+    private final Map<Expr, Set<Size>> sizes = new IdentityHashMap<>();
+    private final Set<Expr> usedSpecs = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private final List<Finding> findings = new ArrayList<>();
+    private final Map<String, Integer> repeats = new HashMap<>();
+
+    public CryptoFinder(Project project, CryptoRules rules) {
+        this.project = project;
+        this.rules = rules;
+        this.evaluator = new Evaluator(project, rules.constants());
+    }
+
+    public List<Finding> find() {
+        forEachSite(this::collectSize);
+        forEachSite(this::match);
+        findings.sort(Comparator.comparing((Finding f) -> f.location().path()).thenComparingInt(f -> f.location().line()));
+        return findings;
+    }
+
+    private interface SiteVisitor {
+        void visit(Expr site, Method method);
+    }
+
+    private void forEachSite(SiteVisitor visitor) {
+        for (CodeUnit unit : project.units()) {
+            for (Method method : unit.methods) {
+                for (Expr site : method.sites) {
+                    visitor.visit(site, method);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- key sizes and curves
+
+    /** Matches {@code generator.initialize(...)} to the {@code getInstance} call that made the generator. */
+    private void collectSize(Expr site, Method method) {
+        if (!(site instanceof Expr.Call c) || !SIZED.contains(c.owner()) || c.target() == null || c.args().isEmpty()
+                || !(c.name().equals("initialize") || c.name().equals("init"))) {
+            return;
+        }
+        Set<Size> found = new LinkedHashSet<>();
+        for (Traced t : evaluator.evaluate(c.args().getFirst(), method).values()) {
+            switch (t.value()) {
+                case Const(Integer bits) -> found.add(new Size(bits, null));
+                case Symbol s when s.owner().equals(NAMED_SPEC) -> found.add(new Size(null, s.name().replace('_', '-')));
+                case Made(Expr.New spec, Evaluator.Frame frame) -> {
+                    usedSpecs.add(spec);
+                    found.addAll(specSize(spec, frame.method()));
+                }
+                default -> {
+                }
+            }
+        }
+        for (Traced generator : evaluator.evaluate(c.target(), method).values()) {
+            if (generator.value() instanceof Made(Expr.Call factory, Evaluator.Frame frame)) {
+                sizes.computeIfAbsent(factory, k -> new LinkedHashSet<>()).addAll(found);
+            }
+        }
+    }
+
+    private Set<Size> specSize(Expr.New spec, Method method) {
+        Set<Size> found = new LinkedHashSet<>();
+        if (spec.args().isEmpty() || spec.type() == null || !spec.type().startsWith("java.security.spec.")
+                && !spec.type().startsWith("javax.crypto.spec.")) {
+            return found;
+        }
+        for (Traced t : evaluator.evaluate(spec.args().getFirst(), method).values()) {
+            if (t.value() instanceof Const(String name)) {
+                found.add(new Size(null, name));
+            } else if (t.value() instanceof Const(Integer bits)) {
+                found.add(new Size(bits, null));
+            }
+        }
+        return found;
+    }
+
+    private static Algorithm sized(Algorithm a, Size size) {
+        switch (a.family()) {
+            case "EC", "ECDSA", "ECDH", "EdDSA" -> {
+                if (a.curve() != null) {
+                    return null;
+                }
+                String curve = size.named != null ? AlgorithmNames.curve(size.named)
+                        : switch (size.bits) {
+                    case 192, 224, 256, 384, 521 -> "P-" + size.bits;
+                    default -> null;
+                };
+                boolean fits = curve != null && !curve.startsWith("ML-") && AlgorithmNames.curveBits(curve) != null;
+                return fits ? a.withCurve(curve).withKeyBits(AlgorithmNames.curveBits(curve)) : null;
+            }
+            case "RSA", "RSASSA-PSS", "DSA", "FFDH", "ElGamal" -> {
+                return size.bits != null && size.bits >= 512 ? a.withKeyBits(size.bits) : null;
+            }
+            case "ML-KEM", "ML-DSA" -> {
+                return size.named != null && size.named.startsWith(a.family() + "-")
+                        ? a.withKeyBits(Integer.valueOf(size.named.substring(7))) : null;
+            }
+            default -> {
+                return size.bits != null && size.bits <= 512 ? a.withKeyBits(size.bits) : null;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- matching
+
+    private void match(Expr site, Method method) {
+        switch (site) {
+            case Expr.Call c -> {
+                Rule rule = rules.call(c.owner(), c.name());
+                if (rule != null && project.unit(c.owner()) == null) {
+                    report(new Match(rule, c.owner() + "." + c.name(), c, method, c.typed()), c.args());
+                }
+            }
+            case Expr.New n -> {
+                Rule rule = rules.constructor(n.type());
+                if (rule != null && project.unit(n.type()) == null) {
+                    report(new Match(rule, "new " + n.type(), n, method, n.typed()), n.args());
+                } else if (EC_SPEC.equals(n.type()) && !usedSpecs.contains(n)) {
+                    report(new Match(new Rule("jca-curve", "tlsGroup", 0, null), "new " + n.type(), n, method, n.typed()), n.args());
+                }
+            }
+            case Expr.Field f -> {
+                Rule rule = f.owner() == null || project.unit(f.owner()) != null ? null : rules.symbol(f.owner(), f.name());
+                if (rule != null) {
+                    report(new Match(rule, f.owner() + "." + f.name(), f, method, f.typed()), List.of());
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void report(Match match, List<Expr> args) {
+        Rule rule = match.rule;
+        if (rule.value() != null) {
+            CryptoRules.read(rule.scheme(), rule.value()).forEach(a ->
+                    add(match, a, rule.value(), Resolution.RESOLVED, List.of(), false));
+            return;
+        }
+        int index = rule.arg() < 0 ? args.size() - 1 : rule.arg();
+        if (index < 0 || index >= args.size()) {
+            return; // an overload that takes no algorithm name
+        }
+        Result result = evaluator.evaluate(args.get(index), match.method);
+        List<Traced> names = new ArrayList<>();
+        boolean open = flatten(result, names) || result.open();
+        if (names.isEmpty()) {
+            String why = result.why() != null ? result.why() : "an object this version cannot read";
+            add(match, AlgorithmNames.unknown(null), null, Resolution.UNRESOLVED,
+                    List.of(new Step("depends on " + why, location(match))), false);
+            return;
+        }
+        Set<Algorithm> seen = new LinkedHashSet<>();
+        for (Traced t : names) {
+            String name = String.valueOf(((Const) t.value()).value());
+            for (Algorithm a : CryptoRules.read(rule.scheme(), name)) {
+                for (Algorithm exact : withSizes(a, match.site)) {
+                    if (seen.add(exact)) {
+                        add(match, exact, name, open ? Resolution.PARTIAL : Resolution.RESOLVED, t.trail(), t.test());
+                    }
+                }
+            }
+        }
+    }
+
+    /** Collects text values, looking inside arrays and lists. Returns true if anything was left unknown. */
+    private static boolean flatten(Result result, List<Traced> names) {
+        boolean open = result.open();
+        for (Traced t : result.values()) {
+            switch (t.value()) {
+                case Const c -> names.add(t);
+                case Items items -> {
+                    for (Result element : items.elements()) {
+                        List<Traced> inner = new ArrayList<>();
+                        open |= flatten(element, inner);
+                        inner.forEach(i -> names.add(new Traced(i.value(), i.trail().isEmpty() ? t.trail() : i.trail(), i.test() || t.test())));
+                    }
+                }
+                default -> open = true;
+            }
+        }
+        return open;
+    }
+
+    private List<Algorithm> withSizes(Algorithm a, Expr site) {
+        List<Algorithm> out = new ArrayList<>();
+        for (Size size : sizes.getOrDefault(site, Set.of())) {
+            Algorithm exact = sized(a, size);
+            if (exact != null) {
+                out.add(exact);
+            }
+        }
+        return out.isEmpty() ? List.of(a) : out;
+    }
+
+    private void add(Match match, Algorithm algorithm, String raw, Resolution resolution, List<Step> trail, boolean testOnly) {
+        Location location = location(match);
+        String key = location.path() + location.symbol() + match.api + raw;
+        int repeat = repeats.merge(key, 1, Integer::sum);
+        CodeContext context = match.method.owner.test || testOnly ? CodeContext.TEST : CodeContext.PRODUCTION;
+        findings.add(new Finding(Finding.identity(location, match.api, raw, repeat), match.rule.id(), match.api, algorithm,
+                raw, resolution, EvidenceLevel.DECLARED, context, location, match.typed, trail));
+    }
+
+    private static Location location(Match match) {
+        return new Location(match.method.owner.path, match.site.line(), match.method.symbol());
+    }
+}
