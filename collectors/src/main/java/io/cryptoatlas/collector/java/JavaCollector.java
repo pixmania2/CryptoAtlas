@@ -1,6 +1,7 @@
 package io.cryptoatlas.collector.java;
 
 import io.cryptoatlas.collector.Estate;
+import io.cryptoatlas.collector.TestFiles;
 import io.cryptoatlas.collector.code.CodeUnit;
 import io.cryptoatlas.collector.code.Config;
 import io.cryptoatlas.collector.code.CryptoFinder;
@@ -100,7 +101,7 @@ public final class JavaCollector {
                 String path = slashes(source.getSourcePath());
                 if (source instanceof J.CompilationUnit cu) {
                     try {
-                        JavaLowering lowering = new JavaLowering(path, isTest(path), LineIndex.of(cu), rules.types());
+                        JavaLowering lowering = new JavaLowering(path, TestFiles.contains(path), LineIndex.of(cu), rules.types());
                         units.addAll(lowering.lower(cu));
                         if (lowering.missingTypes()) {
                             reduced.add(path);
@@ -192,12 +193,6 @@ public final class JavaCollector {
             batches.get(i).add(file);
         }
         return batches;
-    }
-
-    private static boolean isTest(String path) {
-        String p = "/" + path;
-        return p.contains("/src/test/") || p.contains("/src/it/") || p.contains("/src/integrationTest/")
-                || p.contains("/src/testFixtures/") || p.matches(".*/(Test\\w*|\\w+(Test|Tests|IT))\\.java");
     }
 
     private static String slashes(Path path) {

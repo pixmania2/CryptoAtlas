@@ -23,6 +23,8 @@ final class SettingRules {
 
     /** Lists of what is forbidden name algorithms that are not used. */
     private static final Pattern FORBIDS = Pattern.compile("disabled|excluded?|forbid|denied|deny|block(ed|list)|legacy-?algorithms|weak");
+    /** A word that no list of protocol versions has, or a letter outside ASCII. */
+    private static final Pattern SENTENCE = Pattern.compile("(?i)(?:^|\\s)(?!(?:tls|ssl|dtls|all|any|or|and|default)\\b)[a-z]{2,}(?=[\\s.,]|$)|[^\\x00-\\x7F]");
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[^:}]+:([^}]*)}");
 
     private SettingRules() {
@@ -57,6 +59,9 @@ final class SettingRules {
         }
         if (k.contains("protocol") || k.contains("tls-version") || last.contains("min-version") || last.contains("minversion") || last.contains("maxversion")
                 || last.matches("(min|max)protocol")) {
+            if (SENTENCE.matcher(text).find()) {
+                return List.of(); // a message for people, such as "SSL is not supported"
+            }
             return each(text, "protocol", v -> known(protocol(k, v)));
         }
         if (k.contains("group") || k.contains("curve")) {

@@ -1,5 +1,5 @@
 import { CryptoMap, MapNode, NodeKind, Verdict } from '../model';
-import { NODE_HEIGHT, arrange, reach } from './layout';
+import { Group, NODE_HEIGHT, arrange, reach } from './layout';
 
 function node(kind: NodeKind, label: string, verdict: Verdict | null = null): MapNode {
   return { key: label, kind, label, detail: '', verdict, findings: [] };
@@ -11,6 +11,7 @@ const MAP: CryptoMap = {
     node('SERVICE', 'pay', 'WEAK'),
     node('MODULE', 'ledger', 'WEAK'),
     node('MODULE', 'mail', 'OK'),
+    node('MODULE', 'docs'),
     node('KEY', 'CN=pay', 'QUANTUM'),
     node('ALGORITHM', 'MD5', 'WEAK'),
     node('ALGORITHM', 'AES', 'OK'),
@@ -26,11 +27,12 @@ const MAP: CryptoMap = {
 };
 
 describe('arrange', () => {
-  it('leaves out hidden algorithms and the links to them, but never a part', () => {
-    const layout = arrange(MAP, new Set<Verdict>(['OK']), 1.4);
+  it('leaves out hidden algorithms and the links to them, but no part with cryptography', () => {
+    const layout = arrange(MAP, new Set<Group>(['OK', 'EMPTY']), 1.4);
     const labels = layout.placed.map((p) => p.node.label);
     expect(labels).not.toContain('AES');
     expect(labels).toContain('mail');
+    expect(labels).not.toContain('docs');
     expect(layout.edges.some((e) => e.to === 'AES')).toBe(false);
   });
 

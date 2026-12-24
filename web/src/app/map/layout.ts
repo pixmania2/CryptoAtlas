@@ -37,9 +37,16 @@ const LANES: { title: string; kinds: NodeKind[]; nodeWidth: number }[] = [
   { title: 'Algorithms', kinds: ['ALGORITHM'], nodeWidth: 204 },
 ];
 
-/** Only algorithms are hidden by verdict. Hiding a part would also hide what it is connected to. */
-export function visible(map: CryptoMap, hidden: ReadonlySet<Verdict>): MapNode[] {
-  return map.nodes.filter((n) => n.kind !== 'ALGORITHM' || !n.verdict || !hidden.has(n.verdict)).sort(byConcern);
+/** What the map can leave out: algorithms by their verdict, and modules in which no cryptography was found. */
+export type Group = Verdict | 'EMPTY';
+
+/** Null for what is always drawn. Hiding a part with cryptography would also hide what it is connected to. */
+export function groupOf(n: MapNode): Group | null {
+  return n.kind === 'ALGORITHM' ? n.verdict : n.kind === 'MODULE' && !n.verdict ? 'EMPTY' : null;
+}
+
+export function visible(map: CryptoMap, hidden: ReadonlySet<Group>): MapNode[] {
+  return map.nodes.filter((n) => !hidden.has(groupOf(n)!)).sort(byConcern);
 }
 
 /**
@@ -48,7 +55,7 @@ export function visible(map: CryptoMap, hidden: ReadonlySet<Verdict>): MapNode[]
  *
  * @param aspect the space's width divided by its height
  */
-export function arrange(map: CryptoMap, hidden: ReadonlySet<Verdict>, aspect: number): Layout {
+export function arrange(map: CryptoMap, hidden: ReadonlySet<Group>, aspect: number): Layout {
   const nodes = visible(map, hidden);
   const lanes = LANES.map((l) => ({ ...l, nodes: nodes.filter((n) => l.kinds.includes(n.kind)) })).filter((l) => l.nodes.length);
   const rows = bestRows(lanes, aspect);

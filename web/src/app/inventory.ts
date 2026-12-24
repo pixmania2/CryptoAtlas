@@ -95,7 +95,7 @@ const STEP = 100;
                     <tbody>
                       @for (row of page.rows; track row.id) {
                         <tr>
-                          <td>
+                          <td class="what">
                             <a class="algorithm" [routerLink]="['/applications', application(), 'findings', row.id]" queryParamsHandling="preserve">
                               <atlas-verdict [verdict]="row.verdict" [text]="false" />{{ row.algorithm }}
                             </a>
@@ -106,7 +106,7 @@ const STEP = 100;
                           <td class="place">
                             {{ file(row) }}
                             @if (folder(row); as f) {
-                              <span class="quiet">{{ f }}</span>
+                              <span class="quiet">@for (step of f.split('/'); track $index; let last = $last) {<ng-container>{{ last ? step : step + '/' }}</ng-container><wbr />}</span>
                             }
                           </td>
                           <td>{{ row.part }}</td>
@@ -234,8 +234,13 @@ const STEP = 100;
     td {
       white-space: nowrap;
     }
+    td.what {
+      min-width: 210px;
+      white-space: normal;
+    }
     td.place {
       width: 60%;
+      min-width: 330px;
       white-space: normal;
       overflow-wrap: anywhere;
     }

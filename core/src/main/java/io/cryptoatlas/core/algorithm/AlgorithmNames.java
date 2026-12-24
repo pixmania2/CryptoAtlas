@@ -35,7 +35,8 @@ public final class AlgorithmNames {
         Algorithm algorithm = Algorithm.of(family, Primitive.HASH);
         Matcher size = Pattern.compile("(?:SHA-|SHA3-)(224|256|384|512)(?:/(224|256))?").matcher(name);
         if (size.matches()) {
-            return algorithm.withKeyBits(Integer.parseInt(size.group(size.group(2) != null ? 2 : 1)));
+            return size.group(2) == null ? algorithm.withKeyBits(Integer.parseInt(size.group(1)))
+                    : algorithm.withKeyBits(Integer.parseInt(size.group(2))).withDigest(name); // SHA-512 cut short is not SHA-256
         }
         return algorithm;
     }

@@ -74,6 +74,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-jar-plugin</artifactId>
+          <version>3.5.0</version>
           <configuration>
             <!-- Otherwise a second build finds the first one's finished program, and packs its old contents again. -->
             <forceCreation>true</forceCreation>

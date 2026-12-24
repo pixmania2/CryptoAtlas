@@ -1,6 +1,7 @@
 package io.cryptoatlas.collector.config;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.TestFiles;
 import io.cryptoatlas.core.export.CbomWriter;
 import io.cryptoatlas.core.export.ReportWriter;
 import io.cryptoatlas.core.export.SarifWriter;
@@ -15,6 +16,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -53,6 +55,46 @@ class ConfigCollectorTest {
         Files.writeString(folder.resolve("atlas.yaml"), "exclude: [docs/, '*.sample.*']");
 
         assertEquals(List.of("MD5"), names());
+    }
+
+    @Test
+    void messagesForPeopleAreNotSettings() throws Exception {
+        Files.writeString(folder.resolve("Messages.properties"), """
+                noProtocol=No SSL protocols requested
+                sslProtocol=SSL Protocol
+                error.protocol=SSL is not supported with AJP
+                server.ssl.enabled-protocols=TLSv1.2, TLSv1.3
+                """);
+        assertEquals(List.of("TLS-1.2", "TLS-1.3"), names());
+    }
+
+    @Test
+    void tellsTestKeysFromDeliveredOnes() {
+        for (String path : List.of("test/org/a/localhost.jks", "tests/key.pem", "api/src/test/resources/a.pem", "src/it/a.yml", "java/a/TestSsl.java")) {
+            assertTrue(TestFiles.contains(path), path);
+        }
+        for (String path : List.of("deploy/test/app.yml", "src/main/java/org/test/Hash.java", "latest/a.pem", "src/main/java/a/Contest.java")) {
+            assertFalse(TestFiles.contains(path), path);
+        }
+    }
+
+    @Test
+    void aKeyInsideYamlCountsOnce() throws Exception {
+        String key = Files.readString(LAB.resolve("deploy/keys/server.key"));
+        Files.writeString(folder.resolve("a.yml"), "tls:\n  key: |\n" + key.indent(4));
+        assertEquals(1, names().size());
+    }
+
+    @Test
+    void readsHowAnEncryptedKeyIsProtected() {
+        // Written by OpenSSL for throwaway keys: "pkcs8 -topk8 -v2 aes-256-cbc" and "-v1 PBE-SHA1-3DES".
+        Map<String, String> keys = Map.of("AES-256-CBC", "MIGbMFcGCSqGSIb3DQEFDTBKMCkGCSqGSIb3DQEFDDAcBAiKqZYTP3A5BAICCAAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoE"
+                + "EO1QFew0cs91ehxPc3udLa0EQEUKJc5/VdjmFwGoiBkK4a9GIy7oedxM5yHcEeYHz6bC6d+jahSAzIWr9x3MNbtOj7VnE6ggrS3N"
+                + "xqRaWIqzUug=",
+                "PBES1-SHA-1", "MFgwHAYKKoZIhvcNAQwBAzAOBAgPIFvVqI2+cAICCAAEOKQCFhQpgcz+bnblistl6WAbYpKPfo5K7vSosgWJ1kSK2ip3GCXplkyT"
+                + "38ehSjtriocAJnlrBU92");
+        keys.forEach((expected, body) -> assertEquals(expected, KeyFiles.pem("-----BEGIN ENCRYPTED PRIVATE KEY-----\n" + body
+                + "\n-----END ENCRYPTED PRIVATE KEY-----\n").entries().getLast().algorithm().displayName()));
     }
 
     @Test

@@ -16,6 +16,7 @@ class AlgorithmNamesTest {
             "SHA1, SHA-1, DEPRECATED",
             "SHA-256, SHA-256, OK",
             "sha512, SHA-512, OK",
+            "SHA-512/256, SHA-512/256, OK",
             "SHA3-384, SHA3-384, OK"})
     void readsDigests(String raw, String name, ClassicalStatus today) {
         assertEquals(name, AlgorithmNames.digest(raw).displayName());

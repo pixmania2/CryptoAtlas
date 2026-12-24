@@ -17,7 +17,7 @@ import { AtlasState } from './state';
       }
       <a routerLink="/activity" routerLinkActive="here" ariaCurrentWhenActive="page">Activity</a>
     </nav>
-    <main #content id="content" tabindex="-1">
+    <main #content id="content" tabindex="0">
       @if (state.unreachable()) {
         <p class="problem gone" role="alert">The Crypto Atlas server does not answer. Start it again and this page will carry on.</p>
       }

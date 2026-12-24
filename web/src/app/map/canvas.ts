@@ -3,7 +3,7 @@ import cytoscape, { Core, ElementDefinition, StylesheetJson } from 'cytoscape';
 import { CryptoMap, Verdict } from '../model';
 import { SHAPES } from '../verdict';
 import { VERDICTS } from '../words';
-import { Layout, NODE_HEIGHT, arrange, reach } from './layout';
+import { Group, Layout, NODE_HEIGHT, arrange, reach } from './layout';
 
 /** Draws a layout. The page around it offers the same nodes as a list, for keyboards and screen readers. */
 @Component({
@@ -37,7 +37,7 @@ import { Layout, NODE_HEIGHT, arrange, reach } from './layout';
 })
 export class MapCanvas {
   readonly map = input.required<CryptoMap>();
-  readonly hidden = input.required<ReadonlySet<Verdict>>();
+  readonly hidden = input.required<ReadonlySet<Group>>();
   readonly selected = input<string | null>(null);
   readonly pick = output<string | null>();
 

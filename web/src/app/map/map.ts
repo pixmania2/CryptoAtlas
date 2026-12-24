@@ -1,12 +1,12 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Application, CryptoMap, LinkKind, MapNode, NodeKind, Verdict } from '../model';
+import { Application, CryptoMap, LinkKind, MapNode, NodeKind } from '../model';
 import { AtlasState } from '../state';
 import { VerdictMark } from '../verdict';
 import { VERDICTS, count, wording } from '../words';
 import { MapCanvas } from './canvas';
-import { reach, visible } from './layout';
+import { Group, groupOf, reach, visible } from './layout';
 
 const KIND_NAMES: Record<NodeKind, string> = {
   PROJECT: 'Project',
@@ -27,7 +27,7 @@ const LINKS: Record<LinkKind, string> = {
   USES: 'Uses these algorithms',
 };
 
-interface Group {
+interface Section {
   title: string;
   nodes: MapNode[];
 }
@@ -45,21 +45,27 @@ interface Group {
         }
       </select>
       <fieldset>
-        <legend class="hidden">Algorithms to show</legend>
+        <legend class="hidden">What to show</legend>
         @for (v of verdicts; track v) {
           <label>
             <input type="checkbox" [checked]="!hidden().has(v)" (change)="toggle(v)" />
             <atlas-verdict [verdict]="v" />
           </label>
         }
+        @if (empty()) {
+          <label>
+            <input type="checkbox" [checked]="!hidden().has('EMPTY')" (change)="toggle('EMPTY')" />
+            {{ empty() }} modules without cryptography
+          </label>
+        }
       </fieldset>
     </header>
 
     @if (map.hasValue() && map.value()!.nodes.length) {
-      <atlas-map-canvas [map]="map.value()!" [hidden]="hidden()" [selected]="selected()" (pick)="selected.set($event)" />
+      <atlas-map-canvas [map]="map.value()!" [hidden]="hidden()" [selected]="selected()" (pick)="pick($event)" />
       <aside [attr.aria-label]="node() ? node()!.label : 'Everything on the map'">
         @if (node(); as n) {
-          <button class="button plain close" type="button" (click)="selected.set(null)">Show everything</button>
+          <button class="button plain close" type="button" (click)="pick(null)">Show everything</button>
           <h2>{{ n.label }}</h2>
           <p class="quiet">{{ describe(n) }}</p>
           @if (n.verdict) {
@@ -75,7 +81,7 @@ interface Group {
               <h3>A change here can affect</h3>
               <ul>
                 @for (a of affected(); track a.key) {
-                  <li><button type="button" (click)="selected.set(a.key)">{{ a.label }} <span class="quiet">{{ kind(a) }}</span></button></li>
+                  <li><button type="button" (click)="pick(a.key)">{{ a.label }} <span class="quiet">{{ kind(a) }}</span></button></li>
                 }
               </ul>
             </section>
@@ -86,7 +92,7 @@ interface Group {
               <ul>
                 @for (x of g.nodes; track x.key) {
                   <li>
-                    <button type="button" (click)="selected.set(x.key)">
+                    <button type="button" (click)="pick(x.key)">
                       @if (x.verdict) {
                         <atlas-verdict [verdict]="x.verdict" [text]="false" />
                       }
@@ -106,7 +112,7 @@ interface Group {
               <ul>
                 @for (x of g.nodes; track x.key) {
                   <li>
-                    <button type="button" (click)="selected.set(x.key)">
+                    <button type="button" (click)="pick(x.key)">
                       @if (x.verdict) {
                         <atlas-verdict [verdict]="x.verdict" [text]="false" />
                       }
@@ -230,8 +236,8 @@ export class MapPage {
     const application = this.application();
     return this.state.loaded() ? { url: '/api/map', params: { ...(application ? { application } : {}), of: this.scans() } } : undefined;
   });
-  /** Algorithms with no known problem would crowd out the ones that need attention. */
-  protected readonly hidden = signal<ReadonlySet<Verdict>>(new Set<Verdict>(['OK']));
+  /** These would crowd out the ones that need attention. */
+  protected readonly hidden = signal<ReadonlySet<Group>>(new Set<Group>(['OK', 'EMPTY']));
   protected readonly wanted = signal('');
   protected readonly selected = linkedSignal<string | undefined, string | null>({ source: this.application, computation: () => null });
 
@@ -239,14 +245,16 @@ export class MapPage {
   private readonly byKey = computed(() => new Map(this.whole().nodes.map((n) => [n.key, n])));
   protected readonly node = computed(() => this.byKey().get(this.selected() ?? '') ?? null);
 
-  protected readonly everything = computed<Group[]>(() => {
+  protected readonly empty = computed(() => this.whole().nodes.filter((n) => groupOf(n) === 'EMPTY').length);
+
+  protected readonly everything = computed<Section[]>(() => {
     const wanted = this.wanted().trim().toLowerCase();
     const nodes = visible(this.whole(), this.hidden()).filter((n) => n.label.toLowerCase().includes(wanted));
     return KINDS.map((k) => ({ title: plural(k), nodes: nodes.filter((n) => n.kind === k) })).filter((g) => g.nodes.length);
   });
 
   /** Links of the chosen node, hidden algorithms included. */
-  protected readonly links = computed<Group[]>(() => {
+  protected readonly links = computed<Section[]>(() => {
     const n = this.node();
     const groups = new Map<string, MapNode[]>();
     for (const e of n ? this.whole().edges : []) {
@@ -296,6 +304,15 @@ export class MapPage {
     });
   }
 
+  /** Chooses a node, and shows its group when that is hidden. */
+  protected pick(key: string | null): void {
+    const group = key ? groupOf(this.byKey().get(key)!) : null;
+    if (group && this.hidden().has(group)) {
+      this.toggle(group);
+    }
+    this.selected.set(key);
+  }
+
   protected kind(n: MapNode): string {
     return KIND_NAMES[n.kind].toLowerCase();
   }
@@ -315,10 +332,10 @@ export class MapPage {
     }
   }
 
-  protected toggle(verdict: Verdict): void {
+  protected toggle(group: Group): void {
     const next = new Set(this.hidden());
-    if (!next.delete(verdict)) {
-      next.add(verdict);
+    if (!next.delete(group)) {
+      next.add(group);
     }
     this.hidden.set(next);
   }
