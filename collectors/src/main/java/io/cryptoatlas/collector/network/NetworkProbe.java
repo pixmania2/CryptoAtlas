@@ -262,9 +262,10 @@ public final class NetworkProbe {
         String name = c.getSubjectX500Principal().getName();
         String print = KeyFiles.fingerprint(c.getPublicKey().getEncoded());
         Algorithm key = KeyFiles.of(c.getPublicKey());
-        add("certificate " + name, key.displayName(), key, Evidence.withPublicKey("the server presents a certificate for " + name, print));
+        add("certificate " + name, key.displayName(), key, Evidence.withPublicKey(
+                Evidence.withValidUntil("the server presents a certificate for " + name, KeyFiles.lastDay(c)), print));
         add("signature on certificate " + name, c.getSigAlgName(), AlgorithmNames.signature(c.getSigAlgName()),
-                "the certificate for " + name + " is signed with " + c.getSigAlgName());
+                Evidence.withValidUntil("the certificate for " + name + " is signed with " + c.getSigAlgName(), KeyFiles.lastDay(c)));
     }
 
     // ---------------------------------------------------------------- SSH

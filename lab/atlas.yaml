@@ -4,3 +4,7 @@ services:
     paths: [app, deploy/Dockerfile]
     endpoints: ["localhost:8443"]
 exclude: [answer-key.yaml, evidence-key.yaml]
+facts: # what no scan can know; the scores and the plan use it
+  pay:
+    criticality: 0.9
+    secret-years: 15

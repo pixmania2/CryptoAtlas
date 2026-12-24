@@ -68,8 +68,14 @@ final class Components {
         List<Component> all = new ArrayList<>(List.of(new Component(project, Kind.PROJECT, List.of(""), List.of(), List.of())));
         all.addAll(services);
         all.addAll(own);
+        for (String name : estate.facts().keySet()) {
+            if (all.stream().noneMatch(c -> c.name().equals(name))) {
+                throw new IOException("facts in " + Estate.FILE + " names " + name + ", but the parts of this project are "
+                        + String.join(", ", all.stream().map(Component::name).toList()));
+            }
+        }
         return all.stream().map(c -> new Component(c.name(), c.kind(), c.paths(), c.endpoints(),
-                List.copyOf(needs.getOrDefault(c.name(), Set.of())))).toList();
+                List.copyOf(needs.getOrDefault(c.name(), Set.of())), estate.facts().getOrDefault(c.name(), Component.Facts.NONE))).toList();
     }
 
     private static List<Module> modules(Path root, Estate estate) throws IOException {

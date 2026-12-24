@@ -24,6 +24,8 @@ import java.security.interfaces.RSAKey;
 import java.security.interfaces.XECKey;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.PSSParameterSpec;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
@@ -46,8 +48,12 @@ public final class KeyFiles {
      * @param algorithm   the algorithm, or an unknown one when the key is encrypted
      * @param fingerprint SHA-256 of the public key; null when there is no public part to read
      * @param line        line in a text file, or 0
+     * @param validUntil  last day of a certificate; null for anything else
      */
-    record Entry(String what, Algorithm algorithm, String fingerprint, int line) {
+    record Entry(String what, Algorithm algorithm, String fingerprint, int line, LocalDate validUntil) {
+        Entry(String what, Algorithm algorithm, String fingerprint, int line) {
+            this(what, algorithm, fingerprint, line, null);
+        }
     }
 
     record Contents(List<Entry> entries, String problem) {
@@ -242,8 +248,13 @@ public final class KeyFiles {
     private static List<Entry> certificate(X509Certificate c, int line) {
         String name = c.getSubjectX500Principal().getName();
         String print = fingerprint(c.getPublicKey().getEncoded());
-        return List.of(new Entry("certificate " + name, of(c.getPublicKey()), print, line),
-                new Entry("signature on certificate " + name, signature(c), print, line));
+        return List.of(new Entry("certificate " + name, of(c.getPublicKey()), print, line, lastDay(c)),
+                new Entry("signature on certificate " + name, signature(c), print, line, lastDay(c)));
+    }
+
+    /** In UTC, so that every computer says the same day. */
+    public static LocalDate lastDay(X509Certificate c) {
+        return LocalDate.ofInstant(c.getNotAfter().toInstant(), ZoneOffset.UTC);
     }
 
     private static Algorithm signature(X509Certificate c) {

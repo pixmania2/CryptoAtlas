@@ -6,6 +6,8 @@ export const routes: Routes = [
   { path: 'applications/:application/inventory', title: 'Inventory · Crypto Atlas', loadComponent: () => import('./inventory').then((m) => m.Inventory) },
   { path: 'applications/:application/findings/:finding', title: 'Finding · Crypto Atlas', loadComponent: () => import('./finding').then((m) => m.FindingPage) },
   { path: 'applications/:application/coverage', title: 'Coverage · Crypto Atlas', loadComponent: () => import('./coverage').then((m) => m.CoveragePage) },
+  { path: 'applications/:application/exposure', title: 'Exposure · Crypto Atlas', loadComponent: () => import('./risk/exposure').then((m) => m.ExposurePage) },
+  { path: 'applications/:application/planner', title: 'Planner · Crypto Atlas', loadComponent: () => import('./risk/planner').then((m) => m.PlannerPage) },
   { path: 'activity', title: 'Activity · Crypto Atlas', loadComponent: () => import('./activity').then((m) => m.Activity) },
   { path: '**', redirectTo: '' },
 ];

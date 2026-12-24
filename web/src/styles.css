@@ -195,3 +195,40 @@ select {
     transition: none !important;
   }
 }
+
+/* Tables of numbers. The box around one scrolls when the window is narrow. */
+.scroll {
+  position: relative; /* keeps the hidden words of a wide table inside it */
+  overflow-x: auto;
+}
+
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scroll th,
+.scroll td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.scroll thead th {
+  color: var(--quiet);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scroll tbody th {
+  font-weight: 500;
+}
+
+.scroll tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.scroll .right {
+  text-align: right;
+}
