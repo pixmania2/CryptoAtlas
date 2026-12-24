@@ -4,6 +4,7 @@ import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.Primitive;
 import io.cryptoatlas.core.algorithm.WireNames;
 import io.cryptoatlas.core.model.CodeContext;
+import io.cryptoatlas.core.model.Component;
 import io.cryptoatlas.core.model.Conflict;
 import io.cryptoatlas.core.model.Evidence;
 import io.cryptoatlas.core.model.EvidenceLevel;
@@ -20,6 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -34,18 +36,6 @@ public final class EvidenceJoiner {
 
     /** Compilers and parsers can put a call that spans several lines on different ones of them. */
     private static final int LINE_SLACK = 4;
-
-    /**
-     * One deployable part of the system.
-     *
-     * @param paths     folders that belong to it, relative to the scanned folder; an empty text means everything
-     * @param endpoints network addresses it serves, such as {@code tls://localhost:8443}
-     */
-    public record Service(String name, List<String> paths, List<String> endpoints) {
-        private boolean owns(Finding f) {
-            return paths.stream().anyMatch(p -> p.isEmpty() || f.location().path().equals(p) || f.location().path().startsWith(p.endsWith("/") ? p : p + "/"));
-        }
-    }
 
     public record Joined(List<Finding> findings, List<Conflict> conflicts) {
     }
@@ -186,9 +176,9 @@ public final class EvidenceJoiner {
 
     public EvidenceJoiner network(List<Finding> findings) {
         for (Finding served : findings) {
-            String key = fingerprint(served);
+            String key = served.publicKey();
             List<Finding> files = key == null ? List.of() : others.stream()
-                    .filter(f -> key.equals(fingerprint(f)) && f.algorithm().equals(served.algorithm())).toList();
+                    .filter(f -> key.equals(f.publicKey()) && f.algorithm().equals(served.algorithm())).toList();
             Finding joined = served;
             for (Finding file : files) {
                 joined = plus(joined, file.proof().getFirst());
@@ -199,20 +189,10 @@ public final class EvidenceJoiner {
         return this;
     }
 
-    private static String fingerprint(Finding f) {
-        for (Evidence e : f.proof()) {
-            int at = e.detail().indexOf("public key SHA-256 ");
-            if (at >= 0) {
-                return e.detail().substring(at + 19);
-            }
-        }
-        return null;
-    }
-
     /** Compares what each service's settings promise with what its endpoints really do. */
-    public EvidenceJoiner compare(List<Service> services) {
-        for (Service service : services) {
-            List<Finding> settings = others.stream().filter(f -> f.context() == CodeContext.PRODUCTION && service.owns(f)).toList();
+    public EvidenceJoiner compare(List<Component> services) {
+        for (Component service : services) {
+            List<Finding> settings = others.stream().filter(f -> f.context() == CodeContext.PRODUCTION && service.claim(f.location().path()) >= 0).toList();
             List<Finding> served = others.stream().filter(f -> service.endpoints().contains(f.location().path())).toList();
             if (served.isEmpty()) {
                 continue;
@@ -228,7 +208,7 @@ public final class EvidenceJoiner {
         return this;
     }
 
-    private void versions(Service service, List<Finding> promised, List<Finding> accepted) {
+    private void versions(Component service, List<Finding> promised, List<Finding> accepted) {
         List<Finding> missing = promised.stream().filter(p -> accepted.stream().noneMatch(a -> a.algorithm().equals(p.algorithm()))).toList();
         List<Finding> extra = accepted.stream().filter(a -> promised.stream().noneMatch(p -> p.algorithm().equals(a.algorithm()))).toList();
         if (missing.isEmpty() && extra.isEmpty()) {
@@ -241,7 +221,7 @@ public final class EvidenceJoiner {
         conflicts.add(new Conflict("The server does not follow its TLS version settings", detail, sides));
     }
 
-    private void groups(Service service, List<Finding> settings, List<Finding> served) {
+    private void groups(Component service, List<Finding> settings, List<Finding> served) {
         List<Finding> hybrid = settings.stream().filter(f -> f.ruleId().equals("setting-group") && WireNames.isHybrid(f.rawValue())).toList();
         List<Finding> exchanges = served.stream().filter(f -> f.api().contains("key exchange") && !f.api().startsWith("SSH")).toList();
         if (!hybrid.isEmpty() && !exchanges.isEmpty() && exchanges.stream().noneMatch(f -> f.algorithm().family().equals("ML-KEM"))) {
@@ -251,12 +231,12 @@ public final class EvidenceJoiner {
         }
     }
 
-    private void certificates(Service service, List<Finding> settings, List<Finding> served) {
+    private void certificates(Component service, List<Finding> settings, List<Finding> served) {
         for (Finding shown : served) {
             if (!shown.api().startsWith("certificate ")) {
                 continue;
             }
-            settings.stream().filter(f -> f.api().equals(shown.api()) && !java.util.Objects.equals(fingerprint(f), fingerprint(shown))).findFirst()
+            settings.stream().filter(f -> f.api().equals(shown.api()) && !Objects.equals(f.publicKey(), shown.publicKey())).findFirst()
                     .ifPresent(file -> conflicts.add(new Conflict("The server presents a different certificate from the one in the project",
                             "Both are for " + shown.api().substring(12) + " in " + service.name() + ", but their keys differ: "
                                     + file.algorithm().displayName() + " in the file and " + shown.algorithm().displayName() + " from the server.",

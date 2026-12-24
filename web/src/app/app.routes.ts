@@ -1,0 +1,11 @@
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', title: 'Applications · Crypto Atlas', loadComponent: () => import('./applications').then((m) => m.Applications) },
+  { path: 'map', title: 'Map · Crypto Atlas', loadComponent: () => import('./map/map').then((m) => m.MapPage) },
+  { path: 'applications/:application/inventory', title: 'Inventory · Crypto Atlas', loadComponent: () => import('./inventory').then((m) => m.Inventory) },
+  { path: 'applications/:application/findings/:finding', title: 'Finding · Crypto Atlas', loadComponent: () => import('./finding').then((m) => m.FindingPage) },
+  { path: 'applications/:application/coverage', title: 'Coverage · Crypto Atlas', loadComponent: () => import('./coverage').then((m) => m.CoveragePage) },
+  { path: 'activity', title: 'Activity · Crypto Atlas', loadComponent: () => import('./activity').then((m) => m.Activity) },
+  { path: '**', redirectTo: '' },
+];

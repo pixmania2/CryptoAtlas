@@ -7,6 +7,7 @@ import io.cryptoatlas.collector.java.LocalLibraries;
 import io.cryptoatlas.collector.network.NetworkProbe;
 import io.cryptoatlas.collector.runtime.RecordingReader;
 import io.cryptoatlas.core.join.EvidenceJoiner;
+import io.cryptoatlas.core.model.Component;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.core.model.LibraryUse;
 import io.cryptoatlas.core.model.ScanResult;
@@ -114,13 +115,13 @@ public final class ProjectScan {
         } else if (!endpoints.isEmpty()) {
             notes.add(endpoints.size() + " endpoints in " + Estate.FILE + " were not contacted, because --probe was not given");
         }
-        joiner.compare(estate.services().stream()
-                .map(s -> new EvidenceJoiner.Service(s.name(), s.paths(), s.endpoints())).toList());
+        List<Component> components = Components.find(root, estate);
+        joiner.compare(components.stream().filter(c -> c.kind() == Component.Kind.SERVICE).toList());
 
         EvidenceJoiner.Joined joined = joiner.result();
         List<Finding> findings = joined.findings();
         return new ScanResult(source.target(), toolVersion, source.startedAt(), (System.nanoTime() - clock) / 1_000_000,
-                findings, source.coverage().with(classes, used, notes), joined.conflicts());
+                findings, source.coverage().with(classes, used, notes), joined.conflicts(), components);
     }
 
     private static Found look(Path root, Estate estate) throws IOException {

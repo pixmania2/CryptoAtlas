@@ -1,6 +1,7 @@
 package io.cryptoatlas.collector.config;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.TestFiles;
 import io.cryptoatlas.core.export.CbomWriter;
 import io.cryptoatlas.core.export.ReportWriter;
 import io.cryptoatlas.core.export.SarifWriter;
@@ -11,12 +12,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Accuracy is measured by the benchmark module. These tests cover the promises around it. */
@@ -52,6 +58,46 @@ class ConfigCollectorTest {
     }
 
     @Test
+    void messagesForPeopleAreNotSettings() throws Exception {
+        Files.writeString(folder.resolve("Messages.properties"), """
+                noProtocol=No SSL protocols requested
+                sslProtocol=SSL Protocol
+                error.protocol=SSL is not supported with AJP
+                server.ssl.enabled-protocols=TLSv1.2, TLSv1.3
+                """);
+        assertEquals(List.of("TLS-1.2", "TLS-1.3"), names());
+    }
+
+    @Test
+    void tellsTestKeysFromDeliveredOnes() {
+        for (String path : List.of("test/org/a/localhost.jks", "tests/key.pem", "api/src/test/resources/a.pem", "src/it/a.yml", "java/a/TestSsl.java")) {
+            assertTrue(TestFiles.contains(path), path);
+        }
+        for (String path : List.of("deploy/test/app.yml", "src/main/java/org/test/Hash.java", "latest/a.pem", "src/main/java/a/Contest.java")) {
+            assertFalse(TestFiles.contains(path), path);
+        }
+    }
+
+    @Test
+    void aKeyInsideYamlCountsOnce() throws Exception {
+        String key = Files.readString(LAB.resolve("deploy/keys/server.key"));
+        Files.writeString(folder.resolve("a.yml"), "tls:\n  key: |\n" + key.indent(4));
+        assertEquals(1, names().size());
+    }
+
+    @Test
+    void readsHowAnEncryptedKeyIsProtected() {
+        // Written by OpenSSL for throwaway keys: "pkcs8 -topk8 -v2 aes-256-cbc" and "-v1 PBE-SHA1-3DES".
+        Map<String, String> keys = Map.of("AES-256-CBC", "MIGbMFcGCSqGSIb3DQEFDTBKMCkGCSqGSIb3DQEFDDAcBAiKqZYTP3A5BAICCAAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoE"
+                + "EO1QFew0cs91ehxPc3udLa0EQEUKJc5/VdjmFwGoiBkK4a9GIy7oedxM5yHcEeYHz6bC6d+jahSAzIWr9x3MNbtOj7VnE6ggrS3N"
+                + "xqRaWIqzUug=",
+                "PBES1-SHA-1", "MFgwHAYKKoZIhvcNAQwBAzAOBAgPIFvVqI2+cAICCAAEOKQCFhQpgcz+bnblistl6WAbYpKPfo5K7vSosgWJ1kSK2ip3GCXplkyT"
+                + "38ehSjtriocAJnlrBU92");
+        keys.forEach((expected, body) -> assertEquals(expected, KeyFiles.pem("-----BEGIN ENCRYPTED PRIVATE KEY-----\n" + body
+                + "\n-----END ENCRYPTED PRIVATE KEY-----\n").entries().getLast().algorithm().displayName()));
+    }
+
+    @Test
     void damagedFilesNeverStopAScan() throws Exception {
         Random random = new Random(7);
         List<Path> samples = List.of(LAB.resolve("deploy/keys/server.pem"), LAB.resolve("deploy/keys/partner-ec.pem"),
@@ -66,6 +112,24 @@ class ConfigCollectorTest {
             Files.write(folder.resolve(i + "-" + sample.getFileName()), java.util.Arrays.copyOf(bytes, i % 5 == 0 ? bytes.length / 2 : bytes.length));
         }
         assertDoesNotThrow(() -> new ConfigCollector().scan(folder));
+    }
+
+    @Test
+    void matchesAPrivateKeyWithItsPublicKey() throws Exception {
+        for (String[] kind : new String[][]{{"RSA", "1024"}, {"RSA", "4096"}, {"EC", "256"}, {"EC", "521"}}) {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(kind[0]);
+            generator.initialize(Integer.parseInt(kind[1]));
+            KeyPair pair = generator.generateKeyPair();
+            byte[] secret = pair.getPrivate().getEncoded();
+            String text = "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(secret) + "\n-----END PRIVATE KEY-----\n";
+            String expected = KeyFiles.fingerprint(pair.getPublic().getEncoded());
+
+            // Java leaves the public point out of EC keys, so then there is nothing to match.
+            assertEquals(kind[0].equals("RSA") ? expected : null, KeyFiles.pem(text).entries().getFirst().fingerprint());
+        }
+        ScanResult lab = new ProjectScan(new ProjectScan.Options(List.of(), Path.of("missing"), false, List.of(), false), m -> { }).run(LAB, "test");
+        assertEquals(1, lab.findings().stream().filter(f -> f.location().path().startsWith("deploy/keys/server.")).map(Finding::publicKey).distinct().count());
+        assertNotNull(lab.findings().stream().filter(f -> f.location().path().endsWith("partner-ec.pem")).findFirst().orElseThrow().publicKey());
     }
 
     @Test

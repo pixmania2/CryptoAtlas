@@ -262,7 +262,7 @@ public final class NetworkProbe {
         String name = c.getSubjectX500Principal().getName();
         String print = KeyFiles.fingerprint(c.getPublicKey().getEncoded());
         Algorithm key = KeyFiles.of(c.getPublicKey());
-        add("certificate " + name, key.displayName(), key, "the server presents a certificate for " + name + ", public key SHA-256 " + print);
+        add("certificate " + name, key.displayName(), key, Evidence.withPublicKey("the server presents a certificate for " + name, print));
         add("signature on certificate " + name, c.getSigAlgName(), AlgorithmNames.signature(c.getSigAlgName()),
                 "the certificate for " + name + " is signed with " + c.getSigAlgName());
     }

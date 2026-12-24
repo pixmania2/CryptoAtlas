@@ -52,6 +52,11 @@ public record Finding(
                 typeConfidence, trail, sorted, reachable, seenRunning);
     }
 
+    /** The fingerprint of the public key this finding is about, or null. */
+    public String publicKey() {
+        return proof.stream().map(Evidence::publicKey).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
     public Finding withReachable(Boolean value) {
         return new Finding(id, ruleId, api, algorithm, rawValue, resolution, evidence, context, location,
                 typeConfidence, trail, proof, value, seenRunning);

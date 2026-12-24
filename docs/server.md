@@ -1,0 +1,72 @@
+# The server and the web app
+
+## The programs
+
+| Program | What it does |
+|---|---|
+| Server (`server`) | Serves the web app and its API, and keeps the queue of scans |
+| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops |
+| PostgreSQL | Holds everything. The server unpacks and starts its own copy, on a random port that only this computer can reach |
+
+Scans run in a program of their own because they read files that nobody has checked. If one runs out of memory or
+crashes, the server stays up. The worker reports every second. When it is silent for a minute, its scan goes back to
+the queue once, and fails with an explanation if that happens again. Cancelling a scan ends its worker.
+
+## What is stored
+
+A finished scan is never changed. Scanning again adds a new one next to it. Its findings, evidence and map are written
+together with its result in one step, so a scan is either completely there or not there. The list of activities can
+only grow. Removing an application removes its scans, but not the record that it was there.
+
+The database lives in `.crypto-atlas` in your home folder, together with its password and its logs. Copy the folder
+while the server is stopped to make a backup.
+
+## The map
+
+`MapBuilder` in `core` draws it from the findings. Its parts come from the Maven and Gradle modules and from the
+services in `atlas.yaml`. A finding belongs to the part with the longest folder that contains it.
+
+- A certificate, its private key, the key store that holds it and the server that presents it are one node, because
+  they share a public key. The two are matched by a fingerprint of the public half.
+- "A change here can affect" follows the links backwards: from a key to what holds it, and on to what depends on that.
+- Parts of several applications share a node only when it is the same key, library, server or algorithm.
+- Test code is not on the map.
+
+The web app places the nodes in lanes, so the same scan always gives the same picture.
+
+## Safety
+
+- The server listens on `127.0.0.1` only. It checks the `Host` and `Origin` headers, so a web site that you visit
+  cannot read or start anything.
+- There is no login before milestone 7. Another person who is signed in to this computer at the same time could open
+  the page. Do not change `server.address`.
+- The page may load scripts, styles and fonts only from the server itself.
+- The worker proves itself with a random token that changes on every start.
+- A finding shows lines of Java source, read from your folder at that moment. Lines of settings and key files are never
+  shown, because they can hold passwords.
+
+## Settings
+
+Add them after the start command, such as `atlas-server.cmd --server.port=9000`.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `server.port` | Port of the web app | 8787 |
+| `atlas.home` | Where everything is kept | `.crypto-atlas` in your home folder |
+| `atlas.worker.count` | Scans that can run at the same time. Each may take up to a quarter of the computer's memory | 1 |
+| `spring.datasource.url` | A PostgreSQL database of your own, in place of the built-in one | none |
+
+## Working on it
+
+```
+mvnw.cmd install
+cd web
+npm start
+npm run e2e
+```
+
+`npm start` serves the web app on port 4200 with live reload, and passes API calls to a server on 8787. `npm run e2e`
+drives the running product in Chrome: it adds the lab, scans it and visits every page, with accessibility checks in
+light and dark. Set `CHROMIUM` to use another browser program. Both need Node 24; the Maven build downloads its own.
+
+The server tests start a PostgreSQL of their own. Set `ATLAS_TEST_DATABASE` to a JDBC address to use another one.

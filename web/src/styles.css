@@ -1,0 +1,197 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+
+/* Colour is kept for verdicts. Everything else is ink on paper, so a coloured mark always means something. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f3f5f4, #0f1214);
+  --surface: light-dark(#ffffff, #161a1f);
+  --sunk: light-dark(#e9edeb, #1e242a);
+  --ink: light-dark(#16201f, #e8ecec);
+  --quiet: light-dark(#55625f, #9ba8a8);
+  --line: light-dark(#d9dfdd, #2b333a);
+  --edge: light-dark(#8a9793, #66747a);
+  --weak: light-dark(#b3202c, #d6333c);
+  --quantum: light-dark(#7655ee, #8f78f4);
+  --withdrawn: light-dark(#c48200, #c8921c);
+  --unknown: light-dark(#6d7875, #8d9a9a);
+  --ok: light-dark(#00907c, #0fa38c);
+  --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 14px/1.5 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+h3 {
+  font-size: 14px;
+}
+
+p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+code,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.93em;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.button.plain {
+  border-color: transparent;
+  background: none;
+  color: var(--quiet);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.field input,
+.field select,
+.input {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 400;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.problem {
+  padding: 10px 14px;
+  border-left: 3px solid var(--weak);
+  background: var(--surface);
+}
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  max-width: 1240px;
+  padding: 28px 32px 56px;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 20px 16px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

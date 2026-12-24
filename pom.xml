@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.cryptoatlas</groupId>
   <artifactId>crypto-atlas</artifactId>
-  <version>0.2.0-SNAPSHOT</version>
+  <version>0.3.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Crypto Atlas</name>
 
@@ -12,16 +12,22 @@
     <module>collectors</module>
     <module>cli</module>
     <module>benchmark</module>
+    <module>worker</module>
+    <module>web</module>
+    <module>server</module>
   </modules>
 
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
+    <maven.compiler.parameters>true</maven.compiler.parameters>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <openrewrite.version>8.90.4</openrewrite.version>
     <jackson.version>2.20.1</jackson.version>
     <picocli.version>4.7.7</picocli.version>
     <slf4j.version>2.0.17</slf4j.version>
     <junit.version>6.1.3</junit.version>
+    <spring-boot.version>4.2.1</spring-boot.version>
+    <postgres.version>18.7.0</postgres.version>
     <json-schema.version>1.5.9</json-schema.version>
   </properties>
 
@@ -65,6 +71,15 @@
   <build>
     <pluginManagement>
       <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>3.5.0</version>
+          <configuration>
+            <!-- Otherwise a second build finds the first one's finished program, and packs its old contents again. -->
+            <forceCreation>true</forceCreation>
+          </configuration>
+        </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>

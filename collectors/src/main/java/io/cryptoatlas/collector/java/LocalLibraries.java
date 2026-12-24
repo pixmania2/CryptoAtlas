@@ -111,6 +111,18 @@ public final class LocalLibraries {
         return List.copyOf(all.values());
     }
 
+    /** What a {@code pom.xml} calls itself, and the artifacts it asks for, both without their groups. */
+    public record Declared(String artifact, Set<String> dependencies) {
+    }
+
+    public static Optional<Declared> declared(Path pom) {
+        return parse(pom).map(project -> {
+            Set<String> needs = new LinkedHashSet<>();
+            child(project, "dependencies").ifPresent(all -> children(all).forEach(d -> needs.add(text(d, "artifactId", Map.of()))));
+            return new Declared(text(project, "artifactId", Map.of()), needs);
+        });
+    }
+
     private static Optional<Path> jar(Path repository, String id, String version) throws IOException {
         String[] parts = id.split(":", 2);
         if (!id.matches("[\\w.-]+:[\\w.-]+")) {

@@ -1,6 +1,7 @@
 package io.cryptoatlas.collector.config;
 
 import io.cryptoatlas.collector.Estate;
+import io.cryptoatlas.collector.TestFiles;
 import io.cryptoatlas.collector.config.KeyFiles.Contents;
 import io.cryptoatlas.collector.config.SettingRules.Match;
 import io.cryptoatlas.core.algorithm.Algorithm;
@@ -432,8 +433,11 @@ public final class ConfigCollector {
         boolean unknown = e.algorithm().primitive() == Primitive.UNKNOWN;
         Finding f = finding("key-file", e.what(), e.algorithm(), unknown ? null : e.algorithm().displayName(),
                 unknown ? Resolution.UNRESOLVED : Resolution.RESOLVED, path, line);
-        String detail = e.what() + (e.fingerprint() == null ? "" : ", public key SHA-256 " + e.fingerprint());
-        findings.add(f.withProof(List.of(new Evidence(EvidenceLevel.CONFIGURED, detail, f.location()))));
+        List<Evidence> proof = List.of(new Evidence(EvidenceLevel.CONFIGURED, Evidence.withPublicKey(e.what(), e.fingerprint()), f.location()));
+        // A key inside a YAML file is met twice: in the file's text, and in the value that holds it.
+        if (findings.stream().noneMatch(o -> o.location().equals(f.location()) && o.algorithm().equals(f.algorithm()) && o.proof().equals(proof))) {
+            findings.add(f.withProof(proof));
+        }
     }
 
     private void report(String key, List<Match> matches, String path, int line) {
@@ -449,8 +453,7 @@ public final class ConfigCollector {
     private Finding finding(String rule, String api, Algorithm a, String raw, Resolution resolution, String path, int line) {
         Location location = new Location(path, line, api);
         int repeat = repeats.merge(path + api + raw, 1, Integer::sum);
-        boolean test = ("/" + path).contains("/src/test/") || ("/" + path).contains("/test/resources/");
         return new Finding(Finding.identity(location, rule, raw, repeat), rule, api, a, raw, resolution, EvidenceLevel.CONFIGURED,
-                test ? CodeContext.TEST : CodeContext.PRODUCTION, location, true, List.of());
+                TestFiles.contains(path) ? CodeContext.TEST : CodeContext.PRODUCTION, location, true, List.of());
     }
 }

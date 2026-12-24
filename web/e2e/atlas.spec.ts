@@ -1,0 +1,159 @@
+import AxeBuilder from '@axe-core/playwright';
+import { Page, expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const LAB = process.env['ATLAS_LAB'] ?? resolve(import.meta.dirname, '../../lab');
+const NAME = `Browser test ${Date.now()}`;
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+const complaints: string[] = [];
+
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1536, height: 864 } }); // axe needs one of its own
+  page = await context.newPage();
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('400 (') && complaints.push(m.text()));
+  page.on('pageerror', (e) => complaints.push(e.message));
+});
+
+test.afterAll(async () => {
+  // Leaves nothing behind when a test failed half way.
+  for (const a of await (await page.request.get('/api/applications')).json()) {
+    if (a.name === NAME) {
+      await page.request.delete(`/api/applications/${a.id}`);
+    }
+  }
+  await page.context().close();
+});
+
+/** Fails on any problem that the axe rules find, in both colour schemes. */
+async function accessible(): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${colorScheme}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: null });
+}
+
+test('adds a project folder and explains a wrong one', async () => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Applications', exact: true })).toBeVisible();
+  const add = page.getByRole('button', { name: 'Add an application' });
+  await expect(add.or(page.getByRole('heading', { name: 'Add your first application' }))).toBeVisible();
+  if (await add.isVisible()) {
+    await add.click();
+  }
+  await page.getByLabel('Project folder').fill(resolve(LAB, 'nowhere'));
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('There is no folder at');
+  await page.getByLabel('Project folder').fill(LAB);
+  await page.getByLabel('Name', { exact: true }).fill(NAME);
+  await accessible();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `Scan ${NAME}` })).toBeVisible();
+});
+
+test('scans it and shows the result without a reload', async () => {
+  await accessible();
+  await page.getByRole('button', { name: 'Start the scan' }).click();
+  const card = page.getByRole('article', { name: NAME });
+  await expect(card.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(card.getByRole('link', { name: /uses of cryptography/ })).toBeVisible({ timeout: 100_000 });
+  await expect(card.getByText('weak today').last()).toBeVisible();
+  await accessible();
+});
+
+test('filters the inventory, keeps the filter in the address and goes back', async () => {
+  await page.getByRole('article', { name: NAME }).getByRole('link', { name: /uses of cryptography/ }).click();
+  const status = page.getByRole('status');
+  await expect(status).toHaveText(/^\s*\d+ findings\s*$/);
+  const all = await status.textContent();
+  await page.getByRole('checkbox', { name: 'Weak today' }).check();
+  await expect(page).toHaveURL(/verdict=WEAK/);
+  await expect(status).not.toHaveText(all!);
+  const weak = await status.textContent();
+  await page.getByLabel('Search').fill('LedgerHash');
+  await expect(status).not.toHaveText(weak!);
+  await page.goBack();
+  await expect(status).toHaveText(all!);
+  await accessible();
+});
+
+test('downloads the inventory', async () => {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CBOM' }).click()]);
+  const bom = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect(bom.specVersion).toBe('1.7');
+  expect(bom.components.length).toBeGreaterThan(20);
+});
+
+test('shows why a finding is believed', async () => {
+  await page.getByLabel('Search').fill('BatchDigest hidden');
+  await expect(page.getByRole('status')).toHaveText('1 finding');
+  await page.locator('tbody a').first().click();
+  await expect(page.getByRole('heading', { name: 'Evidence' })).toBeVisible();
+  for (const kind of ['Source code', 'Compiled code', 'Settings and keys', 'Running program', 'Server answers']) {
+    await expect(page.getByRole('heading', { name: kind })).toBeVisible();
+  }
+  await expect(page.locator('li.here')).toContainText('MessageDigest.getInstance(name)');
+  await accessible();
+});
+
+test('shows on the map what a certificate change can affect', async () => {
+  await page.goto('/');
+  await page.getByRole('article', { name: NAME }).getByRole('link', { name: 'Open the map' }).click();
+  await expect(page.locator('canvas').first()).toBeVisible();
+  await page.getByRole('button', { name: 'CN=localhost' }).click();
+  const panel = page.getByRole('complementary', { name: 'CN=localhost' });
+  await expect(panel.getByRole('heading', { name: 'A change here can affect' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^pay service/ })).toBeVisible();
+  await accessible();
+  await panel.getByRole('link', { name: /See \d+ findings/ }).click();
+  await expect(page.getByRole('status')).toHaveText(/^\s*\d findings\s*$/);
+  await page.goBack();
+});
+
+test('chooses a node by clicking the drawing', async () => {
+  await page.getByRole('button', { name: 'Fit' }).click();
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  // The first lane holds only the lab's one server, half way down.
+  let found = false;
+  for (let y = 0.3; y < 0.8 && !found; y += 0.02) {
+    await page.mouse.click(box.x + 80, box.y + box.height * y);
+    found = await page.getByRole('heading', { name: 'localhost:8443' }).isVisible();
+  }
+  expect(found).toBe(true);
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expect(page.getByLabel('Find on the map')).toBeVisible();
+});
+
+test('says what the scan could not see', async () => {
+  await page.getByRole('link', { name: 'Coverage' }).click();
+  await expect(page.getByRole('heading', { name: 'What the scan did not see' })).toBeVisible();
+  await expect(page.getByText('No recording of the running program was given')).toBeVisible();
+  await accessible();
+});
+
+test('works on a narrow screen', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/map', page.url()]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  await page.setViewportSize({ width: 1536, height: 864 });
+});
+
+test('removes the application after asking', async () => {
+  await page.goto('/');
+  const card = page.getByRole('article', { name: NAME });
+  await card.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(card).toBeHidden();
+  await page.getByRole('link', { name: 'Activity' }).click();
+  await expect(page.getByRole('cell', { name: NAME }).first()).toBeVisible();
+  await accessible();
+  expect(complaints).toEqual([]);
+});
