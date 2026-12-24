@@ -36,6 +36,7 @@ class Findings {
         FILTERS.put("running", "case when seen_running then 'SEEN' when not seen_running then 'NOT_SEEN' else 'NOT_CHECKED' end");
         FILTERS.put("reachable", "case when reachable then 'YES' when not reachable then 'NO' else 'NOT_CHECKED' end");
         FILTERS.put("context", "context");
+        FILTERS.put("id", "id");
     }
 
     private static final Map<String, String> ORDERS = Map.of(
@@ -71,6 +72,9 @@ class Findings {
 
         Map<String, List<Choice>> choices = new LinkedHashMap<>();
         FILTERS.forEach((name, column) -> {
+            if (name.equals("id")) {
+                return; // its choices are the findings themselves
+            }
             List<Object> others = new ArrayList<>();
             String rest = where(scan, text, filters, name, others);
             choices.put(name, db.sql("select " + column + " as value, count(*) as count from finding where " + rest

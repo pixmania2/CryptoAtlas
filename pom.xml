@@ -13,6 +13,7 @@
     <module>cli</module>
     <module>benchmark</module>
     <module>worker</module>
+    <module>web</module>
     <module>server</module>
   </modules>
 
@@ -70,6 +71,14 @@
   <build>
     <pluginManagement>
       <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <configuration>
+            <!-- Otherwise a second build finds the first one's finished program, and packs its old contents again. -->
+            <forceCreation>true</forceCreation>
+          </configuration>
+        </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>

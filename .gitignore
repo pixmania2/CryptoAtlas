@@ -9,3 +9,8 @@ target/
 atlas-out/
 hs_err_pid*
 *.jfr
+node_modules/
+web/.node/
+web/.angular/
+web/dist/
+web/test-results/
