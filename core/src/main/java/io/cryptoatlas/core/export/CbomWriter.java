@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Writes a CycloneDX 1.7 CBOM. Each distinct algorithm is one component, and every place it is used is an
@@ -82,7 +83,8 @@ public final class CbomWriter {
                     .put("location", f.location().path())
                     .put("line", f.location().line())
                     .put("symbol", f.location().symbol())
-                    .put("additionalContext", f.api() + " [" + f.resolution() + ", " + f.evidence() + ", " + f.context() + "]");
+                    .put("additionalContext", f.api() + " [" + f.resolution() + ", " + f.evidence() + ", " + f.context() + "]"
+                            + f.proof().stream().map(e -> "; " + e.detail()).distinct().limit(6).collect(Collectors.joining()));
         }
 
         ObjectNode crypto = node.putObject("cryptoProperties");

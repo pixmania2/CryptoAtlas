@@ -9,6 +9,8 @@ public final class CodeUnit {
     public final String name;
     public final String path;
     public final boolean test;
+    /** The jar this class came from, or an empty text for the project's own code. */
+    public String origin = "";
     public final List<String> supertypes = new ArrayList<>();
     public final List<FieldDef> fields = new ArrayList<>();
     public final List<Constant> constants = new ArrayList<>();

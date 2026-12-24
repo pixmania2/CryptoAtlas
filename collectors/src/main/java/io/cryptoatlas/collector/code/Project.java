@@ -106,7 +106,7 @@ public final class Project {
     }
 
     /** The one implementation {@code super.name()} runs, whatever subtypes do. */
-    List<Method> inherited(String owner, String name, int argumentCount) {
+    public List<Method> inherited(String owner, String name, int argumentCount) {
         Method method = declared(owner, name, argumentCount, new HashSet<>());
         return method == null ? List.of() : List.of(method);
     }

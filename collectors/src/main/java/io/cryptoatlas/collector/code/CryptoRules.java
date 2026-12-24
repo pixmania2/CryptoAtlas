@@ -3,6 +3,7 @@ package io.cryptoatlas.collector.code;
 import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.AlgorithmNames;
 import io.cryptoatlas.core.algorithm.Primitive;
+import io.cryptoatlas.core.algorithm.WireNames;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
@@ -113,7 +114,7 @@ public final class CryptoRules {
             case "protocol" -> List.of(AlgorithmNames.protocol(name));
             case "password" -> List.of(Algorithm.of(name, Primitive.KDF));
             case "publicKey" -> List.of(name.equals("ECIES") ? AlgorithmNames.cipher(name) : AlgorithmNames.keyPair(name));
-            case "tlsGroup" -> List.of(tlsGroup(name));
+            case "tlsGroup" -> List.of(WireNames.tlsGroup(name));
             case "parameters" -> List.of(parameters(name));
             case "service" -> List.of(service(name));
             case "xmlUri" -> List.of(xmlUri(name));
@@ -126,7 +127,7 @@ public final class CryptoRules {
     }
 
     /** A provider service can be of any kind, so try each naming scheme in turn. */
-    private static Algorithm service(String name) {
+    public static Algorithm service(String name) {
         return Stream.<Function<String, Algorithm>>of(AlgorithmNames::digest, AlgorithmNames::mac, AlgorithmNames::signature,
                         CryptoRules::parameters, AlgorithmNames::kem)
                 .map(read -> read.apply(name)).filter(a -> a.primitive() != Primitive.UNKNOWN)
@@ -147,16 +148,4 @@ public final class CryptoRules {
         Algorithm pair = AlgorithmNames.keyPair(name);
         return pair.primitive() != Primitive.UNKNOWN ? pair : AlgorithmNames.secretKey(name);
     }
-
-    private static Algorithm tlsGroup(String name) {
-        if (name.toUpperCase().contains("MLKEM")) {
-            return Algorithm.of("ML-KEM", Primitive.KEM).withKeyBits(name.contains("1024") ? 1024 : name.contains("512") ? 512 : 768);
-        }
-        if (name.startsWith("ffdhe")) {
-            return AlgorithmNames.keyAgreement("DH").withKeyBits(Integer.valueOf(name.substring(5)));
-        }
-        String curve = AlgorithmNames.curve(name);
-        return AlgorithmNames.keyAgreement("ECDH").withCurve(curve);
-    }
-
 }

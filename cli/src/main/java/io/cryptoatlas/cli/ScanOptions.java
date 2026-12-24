@@ -1,7 +1,6 @@
 package io.cryptoatlas.cli;
 
-import io.cryptoatlas.collector.java.JavaCollector;
-import io.cryptoatlas.collector.java.LocalLibraries;
+import io.cryptoatlas.collector.ProjectScan;
 import io.cryptoatlas.core.model.ScanResult;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -12,7 +11,6 @@ import picocli.CommandLine.Spec;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 
 /** What to scan. Shared by the commands that run a scan. */
@@ -21,7 +19,7 @@ final class ScanOptions {
     @Spec(Spec.Target.MIXEE)
     private CommandSpec spec;
 
-    @Parameters(index = "0", paramLabel = "FOLDER", description = "Folder with Java source to scan.")
+    @Parameters(index = "0", paramLabel = "FOLDER", description = "Project folder to scan.")
     private Path folder;
 
     @Option(names = "--classpath", paramLabel = "JARS", split = "[;:](?![\\\\/])",
@@ -32,12 +30,27 @@ final class ScanOptions {
             description = "Local Maven repository to look for declared libraries in. Default: ${DEFAULT-VALUE}")
     private Path mavenRepository;
 
+    @Option(names = "--recording", paramLabel = "FILE",
+            description = "Flight Recorder file of the running program. Files ending in .jfr inside FOLDER are found on their own.")
+    private List<Path> recordings = List.of();
+
+    @Option(names = "--probe", description = "Ask the servers listed in FOLDER/atlas.yaml which algorithms they accept. "
+            + "List only servers you are allowed to test.")
+    private boolean probe;
+
+    @Option(names = "--source-only", description = "Skip compiled classes and jars.")
+    private boolean sourceOnly;
+
     ScanResult run() throws IOException {
         if (!Files.isDirectory(folder)) {
             throw new ParameterException(spec.commandLine(), "Not a folder: " + folder);
         }
-        List<Path> libraries = new ArrayList<>(classpath);
-        libraries.addAll(LocalLibraries.find(folder, mavenRepository));
-        return new JavaCollector(libraries, System.err::println).scan(folder, Atlas.VERSION);
+        for (Path recording : recordings) {
+            if (!Files.exists(recording)) {
+                throw new ParameterException(spec.commandLine(), "No such recording: " + recording);
+            }
+        }
+        ProjectScan.Options options = new ProjectScan.Options(classpath, mavenRepository, !sourceOnly, recordings, probe);
+        return new ProjectScan(options, System.err::println).run(folder, Atlas.VERSION);
     }
 }

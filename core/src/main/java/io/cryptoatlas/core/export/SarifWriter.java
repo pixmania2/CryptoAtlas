@@ -51,7 +51,10 @@ public final class SarifWriter {
         ArrayNode results = run.putArray("results");
         for (Finding f : result.findings()) {
             Rule rule = rule(f);
-            if (rule != null) {
+            // Code scanning tools show files, so what a server negotiates or a library contains stays in the other reports.
+            boolean inProject = !f.location().path().contains("://") && !f.location().path().contains("!/")
+                    && !f.location().path().startsWith("certificate:");
+            if (rule != null && inProject) {
                 result(results.addObject(), f, rule);
             }
         }
@@ -75,13 +78,13 @@ public final class SarifWriter {
         node.put("ruleId", rule.id);
         node.put("level", f.context() == CodeContext.TEST ? "note" : rule.level);
         node.putObject("message").put("text", rule == Rule.UNRESOLVED
-                ? "The algorithm passed to " + f.api() + " could not be determined from source."
+                ? "The algorithm of " + f.api() + " could not be determined."
                 : rule.title + ": " + f.algorithm().displayName() + " through " + f.api() + ".");
         location(node.putArray("locations").addObject(), f.location());
         node.putObject("partialFingerprints").put("cryptoAtlasId/v1", f.id());
         if (!f.trail().isEmpty()) {
             ArrayNode related = node.putArray("relatedLocations");
-            for (Step step : f.trail()) {
+            for (Step step : f.trail().stream().filter(t -> !t.location().path().contains("!/")).toList()) {
                 ObjectNode entry = related.addObject();
                 location(entry, step.location());
                 entry.putObject("message").put("text", step.description());

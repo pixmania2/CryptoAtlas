@@ -1,6 +1,7 @@
 package io.cryptoatlas.collector.java;
 
 import io.cryptoatlas.collector.code.CodeUnit;
+import io.cryptoatlas.collector.code.Config;
 import io.cryptoatlas.collector.code.CryptoFinder;
 import io.cryptoatlas.collector.code.CryptoRules;
 import io.cryptoatlas.collector.code.Project;
@@ -41,15 +42,17 @@ public final class JavaCollector {
 
     private static final Set<String> SKIPPED_FOLDERS = Set.of(
             ".git", ".gradle", ".idea", ".mvn", "node_modules", "target", "build", "out", "dist", "bin");
-    /** File types that can hold cryptography and that later collectors will read. */
+    /** File types that can hold cryptography and that no collector reads yet. */
     private static final Set<String> OTHER_SOURCES = Set.of(
             "kt", "kts", "scala", "groovy", "js", "jsx", "ts", "tsx", "py", "go", "rs", "c", "cc", "cpp", "h", "cs", "rb",
-            "php", "jar", "war", "class", "jks", "p12", "pfx", "pem", "crt", "cer", "key", "conf", "tf");
+            "php", "tf");
     private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
 
     private final List<Path> classpath;
     private final Consumer<String> progress;
     private final CryptoRules rules;
+    private Config config = new Config();
+    private List<String> sourcePaths = List.of();
 
     /** @param classpath library jars; without them the scan still works but relies on imports for type names */
     public JavaCollector(List<Path> classpath, Consumer<String> progress) {
@@ -62,6 +65,20 @@ public final class JavaCollector {
         }
     }
 
+    /** Settings files read by the last scan. */
+    public Config settings() {
+        return config;
+    }
+
+    /** Java files found by the last scan, relative to its folder. */
+    public List<String> sourcePaths() {
+        return sourcePaths;
+    }
+
+    public CryptoRules rules() {
+        return rules;
+    }
+
     public ScanResult scan(Path folder, String toolVersion) throws IOException {
         Instant started = Instant.now();
         long clock = System.nanoTime();
@@ -70,6 +87,8 @@ public final class JavaCollector {
         Map<String, Integer> notScanned = new TreeMap<>();
         SettingsReader settings = new SettingsReader();
         walk(root, javaFiles, notScanned, settings);
+        config = settings.config();
+        sourcePaths = javaFiles.stream().map(f -> slashes(root.relativize(f))).toList();
 
         List<CodeUnit> units = new ArrayList<>();
         List<String> failed = new ArrayList<>();
