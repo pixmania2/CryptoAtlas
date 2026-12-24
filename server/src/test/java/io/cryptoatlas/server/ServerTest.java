@@ -207,8 +207,8 @@ class ServerTest {
         assertEquals(403, api.send("GET", path, null, "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "navigate").statusCode());
         assertEquals(200, api.send("GET", path, null, "Origin", "http://localhost:" + port, "Sec-Fetch-Site", "same-origin").statusCode());
 
-        assertEquals(401, api.send("POST", "/worker/claim", null).statusCode());
-        assertEquals(401, api.send("POST", "/worker/claim", null, WorkerApi.TOKEN, "guess").statusCode());
+        assertEquals(403, api.send("POST", "/worker/claim", null).statusCode());
+        assertEquals(403, api.send("POST", "/worker/claim", null, WorkerApi.TOKEN, "guess").statusCode());
     }
 
     private long request() throws Exception {

@@ -70,7 +70,7 @@ public final class Worker {
                     heard = Instant.now();
                     continue;
                 }
-                if (answer.statusCode() == 401) {
+                if (answer.statusCode() == 403) {
                     log("The server does not know this worker's token");
                     return;
                 }

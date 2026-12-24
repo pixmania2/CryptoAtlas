@@ -68,7 +68,7 @@ class WorkerApi {
 
     private void check(String shown) {
         if (!MessageDigest.isEqual(shown.getBytes(StandardCharsets.UTF_8), token.value().getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }
 }

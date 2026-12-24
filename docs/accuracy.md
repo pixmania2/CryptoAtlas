@@ -1,6 +1,7 @@
 # Accuracy
 
-Measured on 24 December 2026 with version 0.2.0.
+Measured on 24 December 2026. The test sets were first scored with version 0.2.0, and the last real software check
+is from version 0.3.0.
 
 ## How it is scored
 
@@ -90,6 +91,23 @@ method, and that list was compared with the scan. "Named" means at least one alg
 These numbers are from after the fixes of milestone 1, and milestone 2 did not change them. Many of the unnamed calls
 take the algorithm from a certificate, a key or a message at run time.
 
+**Two projects it had never seen, source and settings.** Tomcat and Signal Server were scanned with version 0.3.0
+before any change was made for them, and every finding in their product code and settings was read by hand.
+
+| | Tomcat | Signal Server |
+|---|---|---|
+| Calls to a standard Java `getInstance` crypto method | 60 | 41 |
+| Missed | 0 | 0 |
+| Named | 57 | 36 |
+| Findings in product code and settings | 58 | 45 |
+| Of those, wrong | 8 | 0 |
+
+So 92% of the 103 findings were right. Seven of the wrong ones were messages for people, such as "SSL is not supported
+with AJP", read as settings. The eighth called SHA-512/256 by the name SHA-256. Two more mistakes do not show in the
+table: 110 findings in Tomcat's own `test` folder were listed as product code, and a key inside a YAML file was counted
+twice. All four are fixed and have tests. Signal Server also uses its own cryptography library, and a text search
+cannot list those calls. The scanner misses at least one of them, a key derivation (`HKDF.deriveSecrets`).
+
 **Nine published libraries, compiled against source.** The scanner read each library's jar and, separately, its source.
 Compiled code gave 363 of the 386 results that source gave, which is 94%. The largest group of the rest, 10 of 23, are
 names that the Java compiler copies into the code as plain text, so the compiled class no longer says what they were. This compares
@@ -111,6 +129,7 @@ errors.
 
 ## Known gaps
 
+- Cryptography libraries other than the well-known ones have no rules, so calls to them are not seen.
 - Names read from a resource file, a database or the environment are known only from a recording.
 - A recording shows what ran while it was made. "Not seen" never means "not used".
 - Java reports a cipher in a recording without its mode in most cases, such as `AES` for `AES/CBC/PKCS5Padding`.

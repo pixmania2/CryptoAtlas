@@ -24,3 +24,5 @@ logging:
   level:
     root: warn
     io.cryptoatlas: info
+    # Repeats in one endless line what the failure report says properly.
+    org.springframework.boot.web.server: error

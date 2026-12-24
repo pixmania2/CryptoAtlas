@@ -14,10 +14,13 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -40,21 +43,41 @@ final class LocalPostgres implements AutoCloseable {
     private final Path log;
     private final String password;
     private final int port;
+    /** Held while the database is in use, so that a second start cannot stop it for the first. */
+    private final FileChannel lock;
 
-    private LocalPostgres(Path programs, Path data, Path log, String password, int port) {
+    private LocalPostgres(Path programs, Path data, Path log, String password, int port, FileChannel lock) {
         this.programs = programs;
         this.data = data;
         this.log = log;
         this.password = password;
         this.port = port;
+        this.lock = lock;
     }
 
     static LocalPostgres start(Path home) throws IOException {
         if ("root".equals(System.getProperty("user.name")) && !WINDOWS) {
-            throw new IllegalStateException("PostgreSQL does not run as root. Start Crypto Atlas as an ordinary user, "
-                    + "or set SPRING_DATASOURCE_URL to a database of your own.");
+            throw new CannotStart("PostgreSQL does not run as root.",
+                    "Start Crypto Atlas as an ordinary user, or set SPRING_DATASOURCE_URL to a database of your own.");
         }
         Files.createDirectories(home);
+        FileChannel lock = FileChannel.open(home.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        try {
+            if (lock.tryLock() == null) {
+                throw new OverlappingFileLockException();
+            }
+            return start(home, lock);
+        } catch (OverlappingFileLockException e) {
+            lock.close();
+            throw new CannotStart("Crypto Atlas is already running with the data in " + home + ".",
+                    "Use the one that is running, or stop it first.");
+        } catch (IOException | RuntimeException e) {
+            lock.close();
+            throw e;
+        }
+    }
+
+    private static LocalPostgres start(Path home, FileChannel lock) throws IOException {
         Resource archive = archive();
         // The archive's size changes with its version, so an update is unpacked next to the old one.
         Path programs = home.resolve("postgres-" + archive.contentLength());
@@ -82,7 +105,7 @@ final class LocalPostgres implements AutoCloseable {
         Integer running = runningPort(programs, data, log);
         if (running != null) {
             LOG.info("The database from an earlier run is still up on port {}", running);
-            return new LocalPostgres(programs, data, log, password, running);
+            return new LocalPostgres(programs, data, log, password, running, lock);
         }
         int port = freePort();
         List<String> options = new ArrayList<>(List.of("-p " + port, "-c listen_addresses=127.0.0.1"));
@@ -91,7 +114,7 @@ final class LocalPostgres implements AutoCloseable {
         }
         run(log, 90, programs, "pg_ctl", "start", "-w", "-t", "60", "-D", data.toString(),
                 "-l", home.resolve("database-server.log").toString(), "-o", String.join(" ", options));
-        return new LocalPostgres(programs, data, log, password, port);
+        return new LocalPostgres(programs, data, log, password, port, lock);
     }
 
     String url() {
@@ -104,7 +127,9 @@ final class LocalPostgres implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        run(log, 60, programs, "pg_ctl", "stop", "-m", "fast", "-w", "-D", data.toString());
+        try (lock) {
+            run(log, 60, programs, "pg_ctl", "stop", "-m", "fast", "-w", "-D", data.toString());
+        }
     }
 
     private static Integer runningPort(Path programs, Path data, Path log) throws IOException {
@@ -119,8 +144,8 @@ final class LocalPostgres implements AutoCloseable {
     private static Resource archive() throws IOException {
         Resource[] found = new PathMatchingResourcePatternResolver().getResources("classpath*:postgres-*.txz");
         if (found.length != 1) {
-            throw new IllegalStateException("This build has no database program for this computer. "
-                    + "Build it here, or set SPRING_DATASOURCE_URL to a database of your own.");
+            throw new CannotStart("This build has no database program for this computer.",
+                    "Build it on this computer, or set SPRING_DATASOURCE_URL to a database of your own.");
         }
         return found[0];
     }

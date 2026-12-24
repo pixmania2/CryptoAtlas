@@ -2,7 +2,7 @@
 
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
 
-This is milestone 2 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
+This is milestone 3 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
 
 | Where it looks | What that proves |
@@ -16,19 +16,43 @@ This is milestone 2 of 7. It looks in five places and joins what it finds into o
 When two of these disagree, it says so. A server that accepts TLS 1.2 although its settings promise TLS 1.3 is one
 example.
 
+You can explore the result in your browser: which services use which algorithms, what a change to a key would affect,
+the evidence behind every finding, and what the scan could not see.
+
 ## Try it
 
 You need [JDK 25](https://adoptium.net/temurin/releases/?version=25). Maven is downloaded for you on the first build.
-On Linux or macOS, write `./mvnw` and `./atlas.sh` in place of `mvnw.cmd` and `atlas.cmd`.
+On Linux or macOS, write `./mvnw`, `./atlas-server.sh` and `./atlas.sh` in place of the `.cmd` names.
 
 ```
 mvnw.cmd package
 mvnw.cmd -f lab/pom.xml package
-atlas.cmd scan lab
+atlas-server.cmd
 ```
 
-`lab` is Fernway Payments, a made-up company whose code has weak and quantum-breakable cryptography planted in it.
-Point the command at any other folder to scan your own project.
+Open <http://localhost:8787>, add the full path of the `lab` folder and start a scan. `lab` is Fernway Payments, a
+made-up company whose code has weak and quantum-breakable cryptography planted in it. Any other folder with a Java
+project works the same way. Press Ctrl+C in the window to stop the server.
+
+You need no database. The server brings its own PostgreSQL and keeps everything in the `.crypto-atlas` folder of your
+user account. Delete that folder to start again from nothing.
+
+| Page | What it answers |
+|---|---|
+| Applications | What was scanned, and how bad is it? |
+| Map | What uses what, and what does a change affect? |
+| Inventory | Where exactly is each algorithm used? Downloads the CBOM, SARIF and full report |
+| Finding | Why does it say so? Shows all five kinds of evidence next to each other |
+| Coverage | What did the scan not see? |
+| Activity | Who asked for what, and when? |
+
+## Without a browser
+
+The same scan runs from the command line, and writes its results to files:
+
+```
+atlas.cmd scan lab
+```
 
 Some of Fernway's algorithms cannot be known from its source, and the scan above says so. To see them, start the app
 and leave it running:
@@ -55,7 +79,7 @@ atlas.cmd explain lab CA-825055a5b49c --recording atlas.jfr
 
 ## What you get
 
-A scan writes three files to `atlas-out`:
+A scan from the command line writes three files to `atlas-out`:
 
 | File | What it is for |
 |---|---|
@@ -90,7 +114,8 @@ List only servers you are allowed to test. Crypto Atlas contacts no other addres
 
 ## What it keeps to itself
 
-Nothing leaves your computer. Private keys and passwords are never written to a report. For a key, only its kind, its
+Nothing leaves your computer. The server answers only this computer, and refuses requests that other web sites try to
+send it. It has no login yet, so anyone who can use this computer while it runs can open it. Private keys and passwords are never written to a report. For a key, only its kind, its
 size and a fingerprint of the public part are kept.
 
 ## How accurate it is
@@ -100,7 +125,7 @@ cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and th
 
 ## What it does not do yet
 
-It reads Java only. Other languages, the web app, migration planning and tested fixes come in later milestones.
+It reads Java only. Other languages, team logins, migration planning and tested fixes come in later milestones.
 
 ## The code
 
@@ -109,7 +134,11 @@ It reads Java only. Other languages, the web app, migration planning and tested 
 | `core` | Algorithm names and status, the finding model, joining the evidence, and the report formats |
 | `collectors` | The five collectors and the value tracing |
 | `cli` | The `atlas` command |
+| `server` | The web server, its database and the API |
+| `worker` | The separate program that runs scans for the server |
+| `web` | The web app |
 | `benchmark` | Accuracy scoring and the regression sets |
 | `lab` | Fernway Payments and its answer keys |
 
-[docs/engine.md](docs/engine.md) explains how it works and how to add a rule.
+[docs/engine.md](docs/engine.md) explains how the scanner works and how to add a rule.
+[docs/server.md](docs/server.md) does the same for the server and the web app.

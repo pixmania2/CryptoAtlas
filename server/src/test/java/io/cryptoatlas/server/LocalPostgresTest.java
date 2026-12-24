@@ -28,9 +28,8 @@ class LocalPostgresTest {
             s.execute("create table kept as select 42 as answer");
             assertThrows(SQLException.class, () -> DriverManager.getConnection(first.url(), LocalPostgres.USER, "guess"));
         }
-        LocalPostgres second = LocalPostgres.start(spaced);
-        try (LocalPostgres again = LocalPostgres.start(spaced)) { // as after a crash that left the database running
-            assertEquals(second.url(), again.url());
+        try (LocalPostgres again = LocalPostgres.start(spaced)) {
+            assertThrows(CannotStart.class, () -> LocalPostgres.start(spaced), "a second copy");
             try (Connection c = connect(again); Statement s = c.createStatement(); ResultSet r = s.executeQuery("select answer from kept")) {
                 assertTrue(r.next());
                 assertEquals(42, r.getInt(1));
