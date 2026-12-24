@@ -15,6 +15,9 @@ public final class CodeUnit {
     public final List<Method> methods = new ArrayList<>();
     /** Prefix from {@code @ConfigurationProperties}, or null. */
     public String configPrefix;
+    /** For the body of an enum constant: the enum and the constant. Null for every other class. */
+    public String constantOf;
+    public String constantName;
 
     public CodeUnit(String name, String path, boolean test) {
         this.name = name;

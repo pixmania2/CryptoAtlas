@@ -29,8 +29,9 @@ public sealed interface Expr {
      * @param target the object, or null for a static call or an implicit {@code this}
      * @param owner  type that declares the method; null if it could not be worked out
      * @param typed  false when {@code owner} was guessed from imports
+     * @param on     declared type of the object, which can be narrower than {@code owner}; null if not known
      */
-    record Call(Expr target, String owner, String name, List<Expr> args, boolean typed, int line) implements Expr {
+    record Call(Expr target, String owner, String name, List<Expr> args, boolean typed, int line, String on) implements Expr {
     }
 
     record New(String type, List<Expr> args, boolean typed, int line) implements Expr {

@@ -148,7 +148,8 @@ public final class Evaluator {
         }
 
         public static Frame of(Method method) {
-            return new Frame(method, null, null);
+            CodeUnit unit = method.owner;
+            return new Frame(method, null, unit.constantOf == null ? null : new Symbol(unit.constantOf, unit.constantName));
         }
 
         public Method method() {
@@ -585,7 +586,7 @@ public final class Evaluator {
                 return project.targets(self, c.name(), c.args().size());
             }
         }
-        return project.targets(c.owner(), c.name(), c.args().size());
+        return project.targets(c.on() == null ? c.owner() : c.on(), c.name(), c.args().size());
     }
 
     private Result projectCall(Expr.Call c, List<Method> targets, Frame frame, int depth) {

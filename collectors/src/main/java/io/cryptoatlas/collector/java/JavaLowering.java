@@ -186,6 +186,8 @@ final class JavaLowering {
             if (e.getInitializer().getBody() != null) {
                 CodeUnit body = new CodeUnit(scope.unit.name + "$" + ++anonymous, path, test);
                 body.supertypes.add(scope.unit.name);
+                body.constantOf = scope.unit.name;
+                body.constantName = e.getName().getSimpleName();
                 classBody(body, e.getInitializer().getBody(), null, line(e));
                 bodyName = body.name;
             }
@@ -582,7 +584,7 @@ final class JavaLowering {
             return new Expr.Lambda(List.of(made), line);
         }
         Expr site = new Expr.Call(target, owner, r.getReference().getSimpleName(),
-                List.of(argument), r.getMethodType() != null, line);
+                List.of(argument), r.getMethodType() != null, line, null);
         scope.method.sites.add(site);
         return new Expr.Lambda(List.of(site), line);
     }
@@ -674,7 +676,7 @@ final class JavaLowering {
             return site;
         }
         missingTypes |= methodType == null;
-        Expr site = new Expr.Call(target, owner, name, args, methodType != null, line);
+        Expr site = new Expr.Call(target, owner, name, args, methodType != null, line, target == null ? null : fqn(select.getType()));
         scope.method.sites.add(site);
         return site;
     }

@@ -133,6 +133,38 @@ class JavaCollectorTest {
     }
 
     @Test
+    void anEnumConstantUsesItsOwnValues() throws Exception {
+        source("src/main/java/A.java", """
+                class Hasher {
+                    private final String name;
+                    Hasher(String name) { this.name = name; }
+                    Object make() throws Exception { return java.security.MessageDigest.getInstance(name); }
+                }
+                enum Kind {
+                    STRONG("SHA-256") { Hasher hasher() { return new Hasher(label()); } },
+                    WEAK("MD5") { Hasher hasher() { return null; } };
+                    private final String label;
+                    Kind(String label) { this.label = label; }
+                    String label() { return label; }
+                    abstract Hasher hasher();
+                }
+                """);
+        assertEquals(Set.of("SHA-256"), names(scan().findings()));
+    }
+
+    @Test
+    void ignoresClassesTheObjectCannotBe() throws Exception {
+        source("src/main/java/A.java", """
+                import java.security.*;
+                abstract class Badge implements Key { public String getAlgorithm() { return "badge"; } }
+                class Reader {
+                    Object read(PublicKey key) throws Exception { return KeyFactory.getInstance(key.getAlgorithm()); }
+                }
+                """);
+        assertEquals(Resolution.UNRESOLVED, scan().findings().getFirst().resolution());
+    }
+
+    @Test
     void countsFilesItDoesNotRead() throws Exception {
         source("src/main/kotlin/A.kt", "class A");
         source("src/main/java/A.java", "class A { }");
