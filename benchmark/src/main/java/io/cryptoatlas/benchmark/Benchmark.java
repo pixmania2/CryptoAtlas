@@ -148,7 +148,11 @@ public final class Benchmark {
         markers(folder).forEach((place, id) -> markers.put(place.replaceFirst("^.*?(src/)?(main|test)/java/", ""), id));
         Set<Item> found = new TreeSet<>();
         for (Finding f : findings) {
-            found.add(new Item(marker(markers, f.location()), name(f), false));
+            // Compiled code gives a statement's first line for the constants on its later lines.
+            Item item = new Item(marker(markers, f.location()), name(f), false);
+            Item later = IntStream.rangeClosed(1, 3).mapToObj(i -> new Item(marker(markers, new Location(f.location().path(),
+                    f.location().line() + i, f.location().symbol())), name(f), false)).filter(expected::contains).findFirst().orElse(item);
+            found.add(expected.contains(item) ? item : later);
         }
         return new Score(certainty.size(), expected, found, List.of(), timed(findings, clock));
     }

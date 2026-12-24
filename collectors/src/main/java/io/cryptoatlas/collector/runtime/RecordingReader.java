@@ -104,7 +104,15 @@ public final class RecordingReader {
             notes.add("The recordings show no cryptography. Check that the jdk.SecurityProviderService event was switched on");
         }
         List<Finding> findings = new ArrayList<>();
-        seen.forEach((key, s) -> findings.add(finding(key, s)));
+        seen.forEach((key, s) -> {
+            // To answer one request for "AES/GCM/NoPadding" the JVM can look up both that name and plain "AES".
+            boolean lessDetailed = key.api.endsWith("Cipher.getInstance") && s.algorithm.mode() == null && seen.entrySet().stream().anyMatch(o ->
+                    o.getKey().location.equals(key.location) && o.getKey().api.equals(key.api) && o.getValue().algorithm.mode() != null
+                            && o.getValue().algorithm.family().equals(s.algorithm.family()));
+            if (!lessDetailed) {
+                findings.add(finding(key, s));
+            }
+        });
         return new Result(findings, services, notes);
     }
 

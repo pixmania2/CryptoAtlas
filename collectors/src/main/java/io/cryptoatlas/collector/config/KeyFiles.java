@@ -55,6 +55,8 @@ public final class KeyFiles {
         }
     }
 
+    static final String LOCKED = "a key store that is locked with a password not found in the settings";
+
     private static final Pattern PEM = Pattern.compile("-----BEGIN ([A-Z0-9 .]+)-----(.*?)-----END \\1-----", Pattern.DOTALL);
     private static final Pattern SSH_PUBLIC = Pattern.compile("^(?:\\S+ )?((?:ssh|ecdsa|sk-ssh|sk-ecdsa)-[\\w@.-]+) ([A-Za-z0-9+/=]+)", Pattern.MULTILINE);
     /** Object identifiers of private keys that have no simpler reader. */
@@ -174,7 +176,7 @@ public final class KeyFiles {
                         entries.add(secret != null ? secret : new Entry("entry " + alias, AlgorithmNames.unknown(null), null, 0));
                     }
                 }
-                if (named || store.size() == 0 && password != null) {
+                if (named || store.size() == 0 && (password != null || !type.equals("PKCS12"))) {
                     return Contents.of(entries);
                 }
                 if (!entries.isEmpty() && password != null) {
@@ -184,7 +186,7 @@ public final class KeyFiles {
                 // wrong password, so try the next one
             }
         }
-        return unnamed != null ? unnamed : new Contents(List.of(), "a " + type + " key store that is locked with a password not found in the settings");
+        return unnamed != null ? unnamed : new Contents(List.of(), LOCKED);
     }
 
     /** Kind and size of a symmetric key, or null when this password does not open it. */

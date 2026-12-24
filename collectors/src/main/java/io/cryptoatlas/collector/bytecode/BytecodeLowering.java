@@ -614,6 +614,11 @@ final class BytecodeLowering {
                         case GOTO, GOTO_W -> {
                         }
                         case IFEQ, IFNE, IFLT, IFGE, IFGT, IFLE, IFNULL, IFNONNULL -> pop();
+                        case IF_ACMPEQ, IF_ACMPNE -> {
+                            // "algorithm == RS512" asks about an algorithm and does not use it
+                            List<Expr> compared = pop(2);
+                            method.sites.removeIf(s -> s instanceof Expr.Field && compared.stream().anyMatch(c -> c == s));
+                        }
                         default -> pop(2);
                     }
                 }
@@ -730,8 +735,16 @@ final class BytecodeLowering {
             MethodTypeDesc type = i.typeSymbol();
             String owner = name(i.owner().asSymbol());
             String called = i.name().stringValue();
-            List<Expr> args = callbacks(pop(type.parameterCount()), owner, called, type.parameterCount());
+            List<Expr> args = pop(type.parameterCount());
+            for (int a = 0; a < args.size(); a++) {
+                boolean character = type.parameterType(a).descriptorString().equals("C")
+                        || a == 0 && owner.equals("java.lang.String") && (called.equals("indexOf") || called.equals("lastIndexOf"));
+                if (character && args.get(a) instanceof Expr.Literal(Integer c, int at)) {
+                    args.set(a, new Expr.Literal(String.valueOf((char) c.intValue()), at)); // compiled code keeps characters as numbers
+                }
+            }
             if (called.equals("<init>")) {
+                args = callbacks(args, null, owner, called);
                 Expr object = pop();
                 Expr made = new Expr.New(owner, args, true, uninitialized.getOrDefault(object, line));
                 method.sites.add(made);
@@ -741,6 +754,7 @@ final class BytecodeLowering {
                 return;
             }
             Expr target = i.opcode() == java.lang.classfile.Opcode.INVOKESTATIC ? null : pop();
+            args = callbacks(args, target, owner, called);
             if (i.opcode() == java.lang.classfile.Opcode.INVOKESPECIAL && !owner.equals(unit.name)) {
                 target = new Expr.This(owner, line);
             }
@@ -821,16 +835,18 @@ final class BytecodeLowering {
             }
 
             Expr pending() {
-                Expr made = with(null, null, 0, 0);
+                Expr made = with(null, null, null, 0, 0);
                 lambdas.put(made, this);
                 return made;
             }
 
-            Expr with(String owner, String called, int argumentCount, int argument) {
+            Expr with(Expr receiver, String owner, String called, int argumentCount, int argument) {
                 MethodTypeDesc type = target.invocationType();
                 List<Expr> values = new ArrayList<>(captured);
                 for (int i = values.size(); i < type.parameterCount(); i++) {
-                    values.add(owner == null ? new Expr.Unknown("the argument of a lambda", at)
+                    // names.forEach(name -> ...): the parameter is one of the names.
+                    boolean element = receiver != null && owner.startsWith("java.") && type.parameterCount() == captured.size() + 1;
+                    values.add(element ? new Expr.Element(receiver, null, at) : owner == null ? new Expr.Unknown("the argument of a lambda", at)
                             : new Expr.Supplied(owner, called, argumentCount, argument, i - captured.size(), at));
                 }
                 String on = name(target.owner());
@@ -856,7 +872,7 @@ final class BytecodeLowering {
             private Expr lastBody;
         }
 
-        private List<Expr> callbacks(List<Expr> args, String owner, String called, int count) {
+        private List<Expr> callbacks(List<Expr> args, Expr receiver, String owner, String called) {
             if (lambdas.isEmpty()) {
                 return args;
             }
@@ -864,7 +880,7 @@ final class BytecodeLowering {
             for (int i = 0; i < out.size(); i++) {
                 Lambda lambda = lambdas.get(out.get(i));
                 if (lambda != null) {
-                    out.set(i, lambda.with(owner, called, count, i));
+                    out.set(i, lambda.with(receiver, owner, called, args.size(), i));
                 }
             }
             return out;

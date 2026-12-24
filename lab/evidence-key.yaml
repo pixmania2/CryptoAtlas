@@ -2,7 +2,7 @@
 #
 # settings   "file | text" means the first line that contains the text; "file" alone means anywhere in it.
 #            A hybrid key exchange counts as its post-quantum part.
-# recording  what a recording of the app shows, by marked line. The JVM names a cipher without its mode.
+# recording  what a recording of the app shows, by marked line. Java 25 names the mode only for some ciphers.
 #            Lines in a library are given as the source file's name.
 # network    what the app's server accepts.
 
@@ -39,7 +39,7 @@ settings:
 
 recording:
   AK001: [SHA-256]
-  AK007: [AES]
+  AK007: [AES-GCM]
   AK018: [HMAC-SHA-256]
   AK037: [PBKDF2-SHA-1]
   AK038: [ECDH]

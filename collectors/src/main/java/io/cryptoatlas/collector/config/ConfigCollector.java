@@ -105,10 +105,20 @@ public final class ConfigCollector {
         for (Path file : found) {
             read(file);
         }
+        List<String> locked = new ArrayList<>();
         for (Path store : stores) { // after every settings file, because those can hold the password
             String path = relative(store);
             Contents contents = KeyFiles.keyStore(Files.readAllBytes(store), passwords);
-            contents(contents, path, 0);
+            if (KeyFiles.LOCKED.equals(contents.problem())) {
+                locked.add(path);
+            } else {
+                contents(contents, path, 0);
+            }
+        }
+        if (!locked.isEmpty()) {
+            notes.add(locked.size() + (locked.size() == 1 ? " key store is" : " key stores are")
+                    + " locked with a password not found in the settings: " + String.join(", ", locked.subList(0, Math.min(3, locked.size())))
+                    + (locked.size() > 3 ? " and " + (locked.size() - 3) + " more" : ""));
         }
         return new Result(findings, files, notes);
     }

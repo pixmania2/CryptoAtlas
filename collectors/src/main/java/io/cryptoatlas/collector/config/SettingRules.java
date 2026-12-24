@@ -64,7 +64,8 @@ final class SettingRules {
                     ? WireNames.tlsGroup(v) : null);
         }
         if (k.matches(".*secure[.-]?random.*")) {
-            return each(text, "algorithm", v -> known(AlgorithmNames.random(v)));
+            return each(text, "algorithm", v -> v.matches("(?i)[\\w-]*(PRNG|DRBG)\\w*") ? known(AlgorithmNames.random(v))
+                    : k.contains("drbg") ? known(AlgorithmNames.digest(v)) : null);
         }
         if (k.contains("cipher")) {
             if (text.matches("(?i)(aes|aria|camellia)-?(128|192|256)(-(?!sha)\\w+)?")) { // OpenSSL's name for a cipher on its own, not a TLS suite

@@ -609,7 +609,9 @@ public final class Evaluator {
                 List<Value> selves = new ArrayList<>();
                 if (receiver != null) {
                     receiver.values.stream().map(Traced::value).filter(v -> madeBy(v, m)).forEach(selves::add);
-                    boolean certain = !receiver.open && !receiver.values.isEmpty();
+                    // "this" in an abstract class is an object of some subclass.
+                    boolean certain = !receiver.open && !receiver.values.isEmpty() && receiver.values.stream().noneMatch(v ->
+                            v.value() instanceof Made(Expr.This t, Frame f) && project.isSubtype(m.owner.name, t.type()));
                     if (certain && selves.isEmpty() && targets.size() > 1) {
                         continue; // the receiver is known to be a different implementation
                     }

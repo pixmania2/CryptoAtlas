@@ -106,7 +106,7 @@ public final class EvidenceJoiner {
                 settled = plus(settled, e);
             }
             if (n.evidence() == EvidenceLevel.OBSERVED) {
-                settled = plus(settled, n.proof().getFirst()).withSeenRunning(true);
+                settled = plus(settled, moved(n).proof().getFirst()).withSeenRunning(true);
             } else {
                 settled = settled.withReachable(n.reachable());
             }
@@ -127,7 +127,7 @@ public final class EvidenceJoiner {
                 if (same.isEmpty()) {
                     unmatched.add(seen);
                 }
-                same.forEach(f -> replace(f, plus(f, seen.proof().getFirst()).withSeenRunning(true)));
+                same.forEach(f -> replace(f, plus(f, moved(seen).proof().getFirst()).withSeenRunning(true)));
             }
             if (unmatched.isEmpty()) {
                 continue;
@@ -330,7 +330,7 @@ public final class EvidenceJoiner {
     private Finding moved(Finding f) {
         Location at = inSource(f.location());
         return new Finding(f.id(), f.ruleId(), f.api(), f.algorithm(), f.rawValue(), f.resolution(), f.evidence(), f.context(), at,
-                f.typeConfidence(), f.trail(), f.proof(), f.reachable(), f.seenRunning());
+                f.typeConfidence(), f.trail(), f.proof().stream().map(e -> new Evidence(e.level(), e.detail(), inSource(e.location()))).toList(), f.reachable(), f.seenRunning());
     }
 
     /** Points a location in compiled code, such as {@code com/acme/Pay.java}, at the project's own file. */
