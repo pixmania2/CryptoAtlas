@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { ConflictCard } from './conflict';
 import { Detail, Level } from './model';
 import { AtlasState } from './state';
+import { Working } from './risk/working';
 import { VerdictMark } from './verdict';
 import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words';
 
 @Component({
-  imports: [ConflictCard, RouterLink, VerdictMark],
+  imports: [ConflictCard, RouterLink, VerdictMark, Working],
   template: `
     <div class="page">
       <a class="back" [routerLink]="['/applications', application(), 'inventory']" queryParamsHandling="preserve">Back to the inventory</a>
@@ -49,6 +50,8 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
         @for (c of d.conflicts; track $index) {
           <atlas-conflict [conflict]="c" />
         }
+
+        <atlas-working [scan]="scan()!" [finding]="d.finding.id" />
 
         <section>
           <h2>Evidence</h2>
@@ -190,7 +193,7 @@ export class FindingPage {
   protected readonly sentence = sentence;
   protected readonly word = wording;
   private readonly state = inject(AtlasState);
-  private readonly scan = computed(() => this.state.applications().find((a) => a.id === this.application())?.latest?.id);
+  protected readonly scan = computed(() => this.state.applications().find((a) => a.id === this.application())?.latest?.id);
   protected readonly detail = httpResource<Detail>(() => (this.scan() ? `/api/scans/${this.scan()}/findings/${encodeURIComponent(this.finding())}` : undefined));
   protected readonly evidence = computed(() => {
     const d = this.detail.hasValue() ? this.detail.value() : null;

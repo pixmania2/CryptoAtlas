@@ -1,5 +1,7 @@
 package io.cryptoatlas.collector.config;
 
+import io.cryptoatlas.core.model.Component.Facts;
+import io.cryptoatlas.collector.Estate;
 import io.cryptoatlas.collector.ProjectScan;
 import io.cryptoatlas.collector.TestFiles;
 import io.cryptoatlas.core.export.CbomWriter;
@@ -10,6 +12,7 @@ import io.cryptoatlas.core.model.ScanResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -21,6 +24,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +59,17 @@ class ConfigCollectorTest {
         Files.writeString(folder.resolve("atlas.yaml"), "exclude: [docs/, '*.sample.*']");
 
         assertEquals(List.of("MD5"), names());
+    }
+
+    @Test
+    void readsWhatTheOwnerSaysAboutAPart() throws Exception {
+        Path file = folder.resolve("atlas.yaml");
+        Files.writeString(file, "facts: {pay: {criticality: 0.9, secret-years: 15}}");
+        assertEquals(new Facts(null, 0.9, 15.0, null), Estate.read(folder).facts().get("pay"));
+        for (String wrong : List.of("criticality: 9", "criticality: high", "criticalty: 0.5", "trust-years: -1")) {
+            Files.writeString(file, "facts: {pay: {" + wrong + "}}");
+            assertThrows(IOException.class, () -> Estate.read(folder), wrong);
+        }
     }
 
     @Test

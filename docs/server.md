@@ -34,6 +34,12 @@ services in `atlas.yaml`. A finding belongs to the part with the longest folder 
 
 The web app places the nodes in lanes, so the same scan always gives the same picture.
 
+## Scores and plans
+
+They are worked out from the newest scan each time and never stored with it, so changing an assumption changes nothing
+that a scan saw. A saved plan is kept as it was calculated, for comparing. Changes to assumptions, to what you say
+about a part and to saved plans appear under Activity. [risk.md](risk.md) explains the calculation.
+
 ## Safety
 
 - The server listens on `127.0.0.1` only. It checks the `Host` and `Origin` headers, so a web site that you visit

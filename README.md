@@ -2,7 +2,7 @@
 
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
 
-This is milestone 3 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
+This is milestone 4 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
 
 | Where it looks | What that proves |
@@ -17,7 +17,8 @@ When two of these disagree, it says so. A server that accepts TLS 1.2 although i
 example.
 
 You can explore the result in your browser: which services use which algorithms, what a change to a key would affect,
-the evidence behind every finding, and what the scan could not see.
+the evidence behind every finding, and what the scan could not see. It then shows what becomes readable and when, and
+plans what to change first.
 
 ## Try it
 
@@ -43,6 +44,8 @@ user account. Delete that folder to start again from nothing.
 | Map | What uses what, and what does a change affect? |
 | Inventory | Where exactly is each algorithm used? Downloads the CBOM, SARIF and full report |
 | Finding | Why does it say so? Shows all five kinds of evidence next to each other |
+| Exposure | What becomes readable, and when? Move Q-Day and see every number behind a score |
+| Planner | What do I change first? Try a smaller team, a delay or an earlier Q-Day, and compare plans |
 | Coverage | What did the scan not see? |
 | Activity | Who asked for what, and when? |
 
@@ -77,6 +80,12 @@ To see how a finding was worked out, pass its id and the same options:
 atlas.cmd explain lab CA-825055a5b49c --recording atlas.jfr
 ```
 
+To see what to change first, in waves of work:
+
+```
+atlas.cmd plan lab --days-per-month 10
+```
+
 ## What you get
 
 A scan from the command line writes three files to `atlas-out`:
@@ -108,6 +117,8 @@ services:
     paths: [app, deploy/Dockerfile]   # its code and settings
     endpoints: ["localhost:8443"]     # its servers; ssh://host:22 works too
 exclude: [docs/]                      # files and folders to leave out
+facts:                                # what no scan can know; scores and plans use it
+  pay: {criticality: 0.9, secret-years: 15}
 ```
 
 List only servers you are allowed to test. Crypto Atlas contacts no other address, and only with `--probe`.
@@ -125,13 +136,13 @@ cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and th
 
 ## What it does not do yet
 
-It reads Java only. Other languages, team logins, migration planning and tested fixes come in later milestones.
+It reads Java only. Other languages, team logins and tested fixes come in later milestones.
 
 ## The code
 
 | Folder | Contents |
 |---|---|
-| `core` | Algorithm names and status, the finding model, joining the evidence, and the report formats |
+| `core` | Algorithm names and status, the finding model, joining the evidence, scores, plans and the report formats |
 | `collectors` | The five collectors and the value tracing |
 | `cli` | The `atlas` command |
 | `server` | The web server, its database and the API |
@@ -142,3 +153,4 @@ It reads Java only. Other languages, team logins, migration planning and tested 
 
 [docs/engine.md](docs/engine.md) explains how the scanner works and how to add a rule.
 [docs/server.md](docs/server.md) does the same for the server and the web app.
+[docs/risk.md](docs/risk.md) explains the scores and the planner, with their sources.

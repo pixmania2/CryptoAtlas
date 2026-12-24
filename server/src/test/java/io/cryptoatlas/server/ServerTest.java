@@ -110,6 +110,73 @@ class ServerTest {
     }
 
     @Test
+    void everyScoreCanBeTracedToItsInputs() throws Exception {
+        long scan = finished(lab);
+        JsonNode exposure = api.post("/api/exposure?application=" + application, null);
+        double sum = 0;
+        for (JsonNode row : exposure.get("rows")) {
+            sum += row.get("points").asDouble();
+            JsonNode scores = api.post("/api/scans/" + scan + "/findings/" + row.get("worst").asString() + "/scores", null);
+            JsonNode score = scores.valueStream().filter(s -> s.get("threat").equals(row.get("threat"))).findFirst().orElseThrow();
+            assertEquals(row.get("highest").asDouble(), score.get("value").asDouble(), 1e-9);
+            assertTrue(score.get("inputs").size() >= 5);
+            score.get("inputs").forEach(i -> assertFalse(i.get("why").asString().isEmpty()));
+        }
+        double totals = exposure.get("totals").valueStream().mapToDouble(JsonNode::asDouble).sum();
+        assertEquals(totals, sum, 1e-6);
+        assertEquals(totals, exposure.get("parts").valueStream().flatMap(p -> p.get("totals").valueStream()).mapToDouble(JsonNode::asDouble).sum(), 1e-6);
+        assertTrue(exposure.get("cases").get(0).get("totals").get("READ_LATER").asDouble() > exposure.get("cases").get(2).get("totals").get("READ_LATER").asDouble());
+    }
+
+    @Test
+    void whatPeopleSayAboutAPartChangesItsScoresAndIsWrittenDown() throws Exception {
+        finished(lab);
+        String facts = "/api/applications/" + application + "/facts";
+        assertEquals("FILE", pay().get("facts").get("criticality").get("origin").asString());
+        assertEquals(204, api.send("PUT", facts, Map.of("part", "pay", "criticality", 0.2)).statusCode());
+        assertEquals("OWNER", pay().get("facts").get("criticality").get("origin").asString());
+        assertEquals("facts changed", api.get("/api/audit").get(0).get("action").asString());
+        assertEquals(204, api.send("PUT", facts, Map.of("part", "pay")).statusCode());
+        assertEquals("FILE", pay().get("facts").get("criticality").get("origin").asString());
+        assertEquals(400, api.send("PUT", facts, Map.of("part", "pay", "exposure", 7)).statusCode());
+        assertEquals(404, api.send("PUT", facts, Map.of("part", "nothing", "exposure", 1)).statusCode());
+
+        Map<String, Object> wanted = new java.util.HashMap<>(Map.of("qDay", 2034, "migrationYears", 4, "exposureWeight", 0.5, "withdrawn", 0.3));
+        assertEquals(200, api.send("PUT", "/api/assumptions", wanted).statusCode());
+        assertEquals(2034, api.post("/api/exposure", null).get("assumptions").get("qDay").asDouble());
+        wanted.put("qDay", 1999);
+        HttpResponse<String> refused = api.send("PUT", "/api/assumptions", wanted);
+        assertEquals(400, refused.statusCode());
+        assertTrue(refused.body().contains("Q-Day must be a year from 2027 to 2100."), refused.body());
+        db.sql("delete from assumptions").update();
+    }
+
+    @Test
+    void plansCanBeTriedKeptAndCompared() throws Exception {
+        finished(lab);
+        String here = "?application=" + application;
+        JsonNode plan = api.post("/api/plan" + here, Map.of("daysPerMonth", 20, "monthsPerWave", 3));
+        assertTrue(plan.get("steps").size() > 5);
+        JsonNode without = api.post("/api/plan" + here, Map.of("daysPerMonth", 20, "monthsPerWave", 3, "dropped", List.of(application + "/pay")));
+        assertTrue(without.get("days").asDouble() < plan.get("days").asDouble());
+        HttpResponse<String> impossible = api.send("POST", "/api/plan" + here, Map.of("daysPerMonth", 0, "monthsPerWave", 3));
+        assertEquals(400, impossible.statusCode());
+        assertTrue(impossible.body().contains("at least 1 working day"), impossible.body());
+
+        JsonNode saved = api.post("/api/plans" + here, Map.of("name", "Whole team", "scenario", Map.of("daysPerMonth", 40, "monthsPerWave", 3)));
+        assertEquals(1, saved.size());
+        assertEquals(plan.get("days").asDouble(), saved.get(0).get("plan").get("days").asDouble(), 1e-9);
+        assertEquals(0, api.get("/api/plans").size(), "a plan for everything is another plan");
+        assertEquals(204, api.send("DELETE", "/api/plans/" + saved.get(0).get("id"), null).statusCode());
+        assertEquals("plan removed", api.get("/api/audit").get(0).get("action").asString());
+    }
+
+    private JsonNode pay() throws Exception {
+        return api.post("/api/exposure?application=" + application, null).get("parts").valueStream()
+                .filter(p -> p.get("name").asString().equals("pay")).findFirst().orElseThrow();
+    }
+
+    @Test
     void showsTheCodeAroundAJavaFindingButNeverASettingsFile() throws Exception {
         long scan = finished(lab);
         JsonNode java = first(scan, "LedgerHash+RSAEngine");

@@ -9,8 +9,27 @@ import java.util.List;
  *                  that no other part claims
  * @param endpoints network addresses it serves, such as {@code tls://localhost:8443}
  * @param dependsOn names of the other parts it is built from
+ * @param facts     what its owner says about it in {@code atlas.yaml}
  */
-public record Component(String name, Kind kind, List<String> paths, List<String> endpoints, List<String> dependsOn) {
+public record Component(String name, Kind kind, List<String> paths, List<String> endpoints, List<String> dependsOn, Facts facts) {
+
+    /**
+     * What a scan cannot know. Each value is null when nobody has said it.
+     *
+     * @param exposure    how easily an attacker can record its traffic or reach it, from 0 to 1
+     * @param criticality how much it matters to the business, from 0 to 1
+     * @param secretYears how long its data must stay secret
+     * @param trustYears  how long its signatures must stay trusted
+     */
+    public record Facts(Double exposure, Double criticality, Double secretYears, Double trustYears) {
+        public static final Facts NONE = new Facts(null, null, null, null);
+
+        /** These facts, with the gaps filled from others. */
+        public Facts or(Facts other) {
+            return new Facts(exposure != null ? exposure : other.exposure, criticality != null ? criticality : other.criticality,
+                    secretYears != null ? secretYears : other.secretYears, trustYears != null ? trustYears : other.trustYears);
+        }
+    }
 
     public enum Kind {
         /** The scanned folder itself. */
@@ -25,6 +44,11 @@ public record Component(String name, Kind kind, List<String> paths, List<String>
         paths = List.copyOf(paths);
         endpoints = List.copyOf(endpoints);
         dependsOn = List.copyOf(dependsOn);
+        facts = facts == null ? Facts.NONE : facts; // scans from before version 0.4 do not have them
+    }
+
+    public Component(String name, Kind kind, List<String> paths, List<String> endpoints, List<String> dependsOn) {
+        this(name, kind, paths, endpoints, dependsOn, Facts.NONE);
     }
 
     /** How closely a file belongs to this part: the length of the path that claims it, or -1. */

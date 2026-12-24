@@ -5,6 +5,7 @@ import io.cryptoatlas.core.algorithm.Algorithm;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -55,6 +56,11 @@ public record Finding(
     /** The fingerprint of the public key this finding is about, or null. */
     public String publicKey() {
         return proof.stream().map(Evidence::publicKey).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** The last day of the certificate this finding is about, or null. */
+    public LocalDate validUntil() {
+        return proof.stream().map(Evidence::validUntil).filter(java.util.Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
     }
 
     public Finding withReachable(Boolean value) {

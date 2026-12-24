@@ -146,9 +146,13 @@ public final class MapBuilder {
         }
     }
 
-    private static boolean isKey(Finding f) {
-        return f.ruleId().equals("key-file") || f.api().startsWith(CERTIFICATE) || f.api().startsWith(SIGNATURE + CERTIFICATE)
-                || f.location().path().startsWith("certificate:");
+    /** Whether a finding is about a key, a key store or a certificate, and not about code that uses one. */
+    public static boolean isKey(Finding f) {
+        return f.ruleId().equals("key-file") || isCertificate(f);
+    }
+
+    public static boolean isCertificate(Finding f) {
+        return f.api().startsWith(CERTIFICATE) || f.api().startsWith(SIGNATURE + CERTIFICATE) || f.location().path().startsWith("certificate:");
     }
 
     private String keyNode(Finding f) {

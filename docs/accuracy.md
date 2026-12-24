@@ -108,6 +108,21 @@ table: 110 findings in Tomcat's own `test` folder were listed as product code, a
 twice. All four are fixed and have tests. Signal Server also uses its own cryptography library, and a text search
 cannot list those calls. The scanner misses at least one of them, a key derivation (`HKDF.deriveSecrets`).
 
+**Jenkins, ZooKeeper and Keycloak's benchmark project (milestone 4).** These three were scanned for the first time with
+this version, and every finding outside the certificate list below was read next to its code.
+
+| | Jenkins | ZooKeeper |
+|---|---|---|
+| Calls to a standard Java `getInstance` crypto method | 49 | 11 |
+| Missed | 0 | 0 |
+| Named | 43 | 7 |
+| Findings in product code and settings | 58 | 20 |
+| Of those, wrong | 0 | 0 |
+
+The ten calls without a name take it from a setting, a file or the other side of a connection. The Keycloak project
+showed a mistake in the planner: its list of 108 trusted Amazon authorities became 108 steps of three days each. It is
+one step now, with a test.
+
 **Nine published libraries, compiled against source.** The scanner read each library's jar and, separately, its source.
 Compiled code gave 363 of the 386 results that source gave, which is 94%. The largest group of the rest, 10 of 23, are
 names that the Java compiler copies into the code as plain text, so the compiled class no longer says what they were. This compares

@@ -433,7 +433,7 @@ public final class ConfigCollector {
         boolean unknown = e.algorithm().primitive() == Primitive.UNKNOWN;
         Finding f = finding("key-file", e.what(), e.algorithm(), unknown ? null : e.algorithm().displayName(),
                 unknown ? Resolution.UNRESOLVED : Resolution.RESOLVED, path, line);
-        List<Evidence> proof = List.of(new Evidence(EvidenceLevel.CONFIGURED, Evidence.withPublicKey(e.what(), e.fingerprint()), f.location()));
+        List<Evidence> proof = List.of(new Evidence(EvidenceLevel.CONFIGURED, Evidence.withPublicKey(Evidence.withValidUntil(e.what(), e.validUntil()), e.fingerprint()), f.location()));
         // A key inside a YAML file is met twice: in the file's text, and in the value that holds it.
         if (findings.stream().noneMatch(o -> o.location().equals(f.location()) && o.algorithm().equals(f.algorithm()) && o.proof().equals(proof))) {
             findings.add(f.withProof(proof));

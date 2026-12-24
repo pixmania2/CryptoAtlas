@@ -70,6 +70,15 @@ class AtlasTest {
     }
 
     @Test
+    void plansTheWork() throws Exception {
+        project();
+        String plan = run(0, "plan", folder.toString());
+        assertTrue(plan.contains("Replace MD5 with SHA-256") && plan.contains("Wave 1"), plan);
+        assertNotEquals(0, new CommandLine(new Atlas()).setErr(new java.io.PrintWriter(new java.io.StringWriter()))
+                .execute("plan", folder.toString(), "--q-day", "1999"));
+    }
+
+    @Test
     void refusesAMissingRecording() throws Exception {
         project();
         assertNotEquals(0, new CommandLine(new Atlas()).setErr(new java.io.PrintWriter(new java.io.StringWriter()))

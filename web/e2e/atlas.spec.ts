@@ -136,9 +136,68 @@ test('says what the scan could not see', async () => {
   await accessible();
 });
 
+test('shows what becomes readable, and traces a score to its inputs', async () => {
+  await page.getByRole('link', { name: 'Exposure' }).click();
+  await expect(page.getByRole('heading', { name: 'What is recorded now must stay secret until' })).toBeVisible();
+  const chosen = page.locator('table.cases td.chosen').first();
+  const before = Number((await chosen.textContent())!.replace(',', ''));
+  await page.getByRole('slider').fill('2032');
+  await expect(async () => expect(Number((await chosen.textContent())!.replace(',', ''))).toBeGreaterThan(before)).toPass();
+  await page.getByRole('button', { name: /^Middle/ }).click();
+  await expect(chosen).toHaveText(before.toLocaleString('en'));
+
+  await page.getByRole('button', { name: /^Working of/ }).first().click();
+  const working = page.locator('atlas-working');
+  const [, v, p, w, e, rest, c, result] = (await working.locator('p').first().textContent())!.match(/100 × ([\d.]+) × ([\d.]+) × \(([\d.]+) × ([\d.]+) \+ ([\d.]+) × ([\d.]+)\) = ([\d.]+)/)!.map(Number);
+  expect(Math.abs(100 * v * p * (w * e + rest * c) - result)).toBeLessThan(0.1);
+  await expect(working.getByRole('row')).not.toHaveCount(0);
+  await accessible();
+});
+
+test('scores a part again after someone says how critical it is', async () => {
+  const field = page.getByLabel('Criticality, pay');
+  const total = page.locator('table.cases td.chosen').first();
+  const before = await total.textContent();
+  await field.fill('0.1');
+  await field.blur();
+  await expect(total).not.toHaveText(before!);
+  await expect(field.locator('xpath=following-sibling::small')).toHaveText('Set here');
+  await field.fill('7');
+  await field.blur();
+  await expect(page.getByRole('alert')).toContainText('from 0 to 1');
+  await field.fill('');
+  await field.blur();
+  await expect(total).toHaveText(before!);
+});
+
+test('plans the work, answers what-if questions and compares plans', async () => {
+  await page.getByRole('link', { name: 'Planner' }).click();
+  const lead = page.getByRole('status').first();
+  await expect(lead).toContainText('if nothing is done');
+  const first = await lead.textContent();
+  await accessible();
+  await page.getByLabel('Name for this plan').fill('Small team');
+  await page.getByRole('button', { name: 'Keep this plan' }).click();
+  await expect(page.getByRole('row', { name: /^Small team/ })).toBeVisible();
+
+  await page.getByLabel('Working days a month for this').fill('5');
+  await page.getByLabel('Working days a month for this').blur();
+  await expect(lead).not.toHaveText(first!);
+  await page.getByText('Delay a part, or leave it out').click();
+  await page.getByRole('checkbox', { name: 'ledger will be switched off' }).check();
+  await expect(page.getByRole('article').getByText('in ledger')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show in the chart for Small team' }).click();
+  await expect(page.locator('atlas-curve svg').getByText('Small team')).toBeVisible();
+  await accessible();
+  await page.getByRole('button', { name: 'Open Small team' }).click();
+  await expect(lead).toHaveText(first!);
+  await page.getByRole('button', { name: 'Remove Small team' }).click();
+  await expect(page.getByRole('row', { name: /^Small team/ })).toHaveCount(0);
+});
+
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', page.url()]) {
+  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
