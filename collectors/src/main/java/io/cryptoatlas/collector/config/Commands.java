@@ -3,6 +3,7 @@ package io.cryptoatlas.collector.config;
 import io.cryptoatlas.collector.config.SettingRules.Match;
 import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.AlgorithmNames;
+import io.cryptoatlas.core.algorithm.Primitive;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +17,7 @@ final class Commands {
     record Use(String api, Match match, int line) {
     }
 
-    private static final Pattern COMMAND = Pattern.compile("\\b(openssl|keytool|ssh-keygen)\\s+([^\\n;&|]*)");
+    private static final Pattern COMMAND = Pattern.compile("\\b(openssl|keytool|ssh-keygen|(?:md5|sha1|sha224|sha256|sha384|sha512)sum)\\s+([^\\n;&|]*)");
     private static final Pattern JVM_OPTION = Pattern.compile("-D((?:jdk\\.tls|https|javax\\.net\\.ssl)[\\w.]*)=[\"']?([^\\s\"']+)");
 
     private Commands() {
@@ -33,7 +34,7 @@ final class Commands {
                 // Remember where each physical line began, so that the finding points at the right one.
                 whole.append(" \u0001").append(lines[++i].stripTrailing());
             }
-            String line = whole.toString();
+            String line = whole.toString().replaceAll("\"\\s*,\\s*\"", " "); // RUN ["openssl", "genrsa"]
             if (line.stripLeading().startsWith("#")) {
                 continue;
             }
@@ -45,13 +46,14 @@ final class Commands {
             Matcher command = COMMAND.matcher(line);
             while (command.find()) {
                 int at = lineOf(line, command.start(), start);
-                List<String> args = List.of(command.group(2).replace("\u0001", " ").replaceAll("[\"']", "").strip().split("\\s+"));
+                List<String> args = List.of(command.group(2).replace("\u0001", " ").replaceAll("[\"'\\[\\]]", "").strip().split("\\s+"));
                 for (Algorithm a : switch (command.group(1)) {
                     case "openssl" -> openssl(args);
                     case "keytool" -> keytool(args);
-                    default -> sshKeygen(args);
+                    case "ssh-keygen" -> sshKeygen(args);
+                    default -> List.of(AlgorithmNames.digest(command.group(1).replace("sum", "")));
                 }) {
-                    uses.add(new Use(command.group(1) + (args.isEmpty() ? "" : " " + args.getFirst()), new Match("command", a.displayName(), a), at));
+                    uses.add(new Use(command.group(1) + (command.group(1).endsWith("sum") ? "" : " " + args.getFirst()), new Match("command", a.displayName(), a), at));
                 }
             }
         }
@@ -71,7 +73,10 @@ final class Commands {
         List<Algorithm> found = new ArrayList<>();
         String last = args.getLast();
         switch (args.getFirst()) {
-            case "genrsa" -> found.add(AlgorithmNames.keyPair("RSA").withKeyBits(last.matches("\\d+") ? Integer.valueOf(last) : 2048));
+            case "genrsa" -> {
+                found.add(AlgorithmNames.keyPair("RSA").withKeyBits(last.matches("\\d+") ? Integer.valueOf(last) : 2048));
+                protection(found, args);
+            }
             case "ecparam" -> curve(found, after(args, "-name"));
             case "dhparam" -> found.add(AlgorithmNames.keyAgreement("DH").withKeyBits(last.matches("\\d+") ? Integer.valueOf(last) : 2048));
             case "genpkey" -> {
@@ -85,6 +90,7 @@ final class Commands {
                     Algorithm a = AlgorithmNames.keyPair(type);
                     found.add(a.family().equals("RSA") ? a.withKeyBits(bits.find() ? Integer.valueOf(bits.group(1)) : 2048) : a);
                 }
+                protection(found, args);
             }
             case "req" -> {
                 String key = after(args, "-newkey");
@@ -93,13 +99,18 @@ final class Commands {
                 } else if (key != null && !key.startsWith("ec")) {
                     found.add(AlgorithmNames.keyPair(key));
                 } else if (key != null) {
-                    Matcher curve = Pattern.compile("ec_paramgen_curve:([\\w-]+)").matcher(String.join(" ", args));
+                    Matcher curve = Pattern.compile("(?:ec_paramgen_curve:|ecparam -name )([\\w-]+)").matcher(String.join(" ", args));
                     curve(found, curve.find() ? curve.group(1) : null);
                 }
                 digest(found, args);
             }
             case "dgst", "x509", "ca" -> digest(found, args);
-            case "enc" -> args.stream().filter(a -> a.matches("-(aes|des|rc4|bf|camellia|chacha|aria).*")).forEach(a -> found.add(encryption(a.substring(1))));
+            case "enc" -> {
+                args.stream().filter(a -> a.matches("-(aes|des|rc4|bf|camellia|chacha|aria).*")).forEach(a -> found.add(encryption(a.substring(1))));
+                if (args.contains("-pbkdf2") || args.contains("-iter")) {
+                    found.add(Algorithm.of("PBKDF2", Primitive.KDF));
+                }
+            }
             default -> {
             }
         }
@@ -112,11 +123,23 @@ final class Commands {
         found.add(curve == null ? a : a.withCurve(curve).withKeyBits(AlgorithmNames.curveBits(curve)));
     }
 
+    /** The cipher that locks a new private key, such as {@code -aes256}. */
+    private static void protection(List<Algorithm> found, List<String> args) {
+        for (String a : args) {
+            Matcher aes = Pattern.compile("-aes-?(128|192|256)(?:-cbc)?").matcher(a);
+            if (aes.matches()) {
+                found.add(encryption("aes-" + aes.group(1) + "-cbc"));
+            } else if (a.equals("-des3")) {
+                found.add(encryption("des3"));
+            }
+        }
+    }
+
     private static void digest(List<Algorithm> found, List<String> args) {
         args.stream().filter(a -> a.matches("-(md5|sha1|sha\\d{3}|sha3-\\d{3})")).forEach(a -> found.add(AlgorithmNames.digest(a.substring(1))));
     }
 
-    private static Algorithm encryption(String name) {
+    static Algorithm encryption(String name) {
         Matcher aes = Pattern.compile("(aes|aria|camellia)-(\\d{3})-(\\w+)").matcher(name);
         if (aes.matches()) {
             return AlgorithmNames.cipher(aes.group(1).toUpperCase(Locale.ROOT) + "/" + aes.group(3).toUpperCase(Locale.ROOT) + "/NoPadding")

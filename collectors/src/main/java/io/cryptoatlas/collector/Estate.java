@@ -16,7 +16,14 @@ import java.util.Map;
  * The optional {@code atlas.yaml}, which says what belongs together. Listing an endpoint there is also how its owner
  * says that Crypto Atlas may contact it; nothing else is ever contacted.
  */
-public record Estate(List<Part> services) {
+public record Estate(List<Part> services, List<String> exclude) {
+
+    /**
+     * @param services what runs together
+     * @param exclude  files and folders to leave out, relative to {@code atlas.yaml}, such as {@code docs/} or {@code **}{@code /*.sample}
+     */
+    public Estate {
+    }
 
     /**
      * @param paths      folders with the service's code and settings, relative to {@code atlas.yaml}
@@ -31,13 +38,14 @@ public record Estate(List<Part> services) {
     public static Estate read(Path folder) throws IOException {
         Path file = folder.resolve(FILE);
         if (!Files.exists(file)) {
-            return new Estate(List.of());
+            return new Estate(List.of(), List.of());
         }
         try {
             Object root = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(file));
-            if (!(root instanceof Map<?, ?> map) || !(map.get("services") instanceof List<?> services)) {
+            if (!(root instanceof Map<?, ?> map)) {
                 throw new IOException(FILE + " needs a list named services");
             }
+            List<?> services = map.get("services") instanceof List<?> list ? list : List.of();
             List<Part> parts = new ArrayList<>();
             for (Object s : services) {
                 if (!(s instanceof Map<?, ?> service) || !(service.get("name") instanceof String name)) {
@@ -47,10 +55,17 @@ public record Estate(List<Part> services) {
                 List<String> paths = texts(service.get("paths"));
                 parts.add(new Part(name, paths.isEmpty() ? List.of("") : paths, texts(service.get("recordings")), endpoints));
             }
-            return new Estate(parts);
+            return new Estate(parts, texts(map.get("exclude")));
         } catch (YAMLException e) {
             throw new IOException(FILE + " is not valid YAML: " + e.getMessage(), e);
         }
+    }
+
+    /** Whether a file or folder, relative to {@code atlas.yaml}, is listed under {@code exclude}. */
+    public boolean excludes(Path relative) {
+        String path = relative.toString().replace('\\', '/');
+        return path.equals(FILE) || exclude.stream().anyMatch(e -> e.endsWith("/") ? (path + "/").equals(e)
+                : relative.getFileSystem().getPathMatcher("glob:" + e).matches(relative));
     }
 
     private static List<String> texts(Object value) {

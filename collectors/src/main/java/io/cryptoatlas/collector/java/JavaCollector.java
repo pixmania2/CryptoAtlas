@@ -1,5 +1,6 @@
 package io.cryptoatlas.collector.java;
 
+import io.cryptoatlas.collector.Estate;
 import io.cryptoatlas.collector.code.CodeUnit;
 import io.cryptoatlas.collector.code.Config;
 import io.cryptoatlas.collector.code.CryptoFinder;
@@ -132,9 +133,13 @@ public final class JavaCollector {
     }
 
     private void walk(Path root, List<Path> javaFiles, Map<String, Integer> notScanned, SettingsReader settings) throws IOException {
+        Estate estate = Estate.read(root);
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                if (estate.excludes(root.relativize(dir))) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
                 // "out" and "bin" are build folders only outside a source tree; packages can use those names too.
                 boolean skipped = SKIPPED_FOLDERS.contains(dir.getFileName() == null ? "" : dir.getFileName().toString());
                 boolean inSources = slashes(root.relativize(dir)).contains("src/");
@@ -143,6 +148,9 @@ public final class JavaCollector {
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                if (estate.excludes(root.relativize(file))) {
+                    return FileVisitResult.CONTINUE;
+                }
                 String name = file.getFileName().toString();
                 String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
                 if (extension.equals("java")) {

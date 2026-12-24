@@ -1,9 +1,13 @@
 package io.cryptoatlas.benchmark;
 
+import io.cryptoatlas.collector.bytecode.BytecodeCollector;
+import io.cryptoatlas.collector.config.ConfigCollector;
 import io.cryptoatlas.collector.java.JavaCollector;
 import io.cryptoatlas.collector.java.LocalLibraries;
 import io.cryptoatlas.core.model.CodeContext;
+import io.cryptoatlas.core.model.Coverage;
 import io.cryptoatlas.core.model.Finding;
+import io.cryptoatlas.core.model.Location;
 import io.cryptoatlas.core.model.Resolution;
 import io.cryptoatlas.core.model.ScanResult;
 import org.yaml.snakeyaml.Yaml;
@@ -11,6 +15,7 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,13 +24,14 @@ import java.util.TreeSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
  * Scores the scanner against an answer key. Each expected item is one algorithm at one marked line, so a call that
  * three algorithms can reach counts three times, and finding only one of them is two misses.
  *
- * <p>Usage: {@code Benchmark FOLDER [--without-libraries] [--fail-below PERCENT]}. The folder holds
+ * <p>Usage: {@code Benchmark FOLDER [--settings] [--without-libraries] [--fail-below PERCENT]}. The folder holds
  * {@code answer-key.yaml}.
  */
 public final class Benchmark {
@@ -80,9 +86,21 @@ public final class Benchmark {
 
         List<Path> jars = libraries
                 ? LocalLibraries.find(folder, Path.of(System.getProperty("user.home"), ".m2", "repository")) : List.of();
+        if (options.contains("--settings")) {
+            print(scoreSettings(folder));
+            return;
+        }
         Score score = score(folder, jars);
 
         System.out.printf("%s, library types %s%n", folder.getFileName(), libraries ? "available (" + jars.size() + " jars)" : "missing");
+        print(score);
+        if (score.caught() < limit || score.correct() < limit) {
+            System.err.println("Below the required " + limit + "%");
+            System.exit(1);
+        }
+    }
+
+    static void print(Score score) {
         System.out.printf("  expected %d items at %d places, reported %d%n", score.expected().size(), score.places(), score.found().size());
         System.out.printf("  caught   %.1f%% (%d of %d)%n", score.caught(), score.hits(), score.expected().size());
         System.out.printf("  correct  %.1f%% (%d of %d)%n", score.correct(), score.hits(), score.found().size());
@@ -91,10 +109,6 @@ public final class Benchmark {
         score.extra().forEach(i -> System.out.println("  extra    " + i));
         score.wrongCertainty().forEach(i -> System.out.println("  certainty " + i));
         score.result().coverage().failedFiles().forEach(f -> System.out.println("  unreadable " + f));
-        if (score.caught() < limit || score.correct() < limit) {
-            System.err.println("Below the required " + limit + "%");
-            System.exit(1);
-        }
     }
 
     static Score score(Path folder, List<Path> jars) throws IOException {
@@ -117,6 +131,87 @@ public final class Benchmark {
             }
         }
         return new Score(certainty.size(), expected, found, wrongCertainty, result);
+    }
+
+    /** Scores compiled classes against the same answer key as source. Compiled code points at source lines too. */
+    static Score scoreCompiled(Path folder, List<Path> classes, List<Path> jars) throws IOException {
+        long clock = System.nanoTime();
+        JavaCollector java = new JavaCollector(jars, message -> { });
+        java.scan(folder, "benchmark"); // for the settings files
+        List<Finding> findings = new BytecodeCollector(java.rules(), java.settings()).scan(classes, jars).findings().stream()
+                .filter(f -> !f.location().path().contains("!/")).toList();
+        Set<Item> expected = new TreeSet<>();
+        Map<String, String> certainty = new HashMap<>();
+        answerKey(folder.resolve("answer-key.yaml"), expected, certainty);
+        expected.removeIf(Item::test); // test classes are not part of an application
+        Map<String, String> markers = new HashMap<>();
+        markers(folder).forEach((place, id) -> markers.put(place.replaceFirst("^.*?(src/)?(main|test)/java/", ""), id));
+        Set<Item> found = new TreeSet<>();
+        for (Finding f : findings) {
+            found.add(new Item(marker(markers, f.location()), name(f), false));
+        }
+        return new Score(certainty.size(), expected, found, List.of(), timed(findings, clock));
+    }
+
+    /** Scores settings and key files against the {@code settings} part of {@code evidence-key.yaml}. */
+    static Score scoreSettings(Path folder) throws IOException {
+        long clock = System.nanoTime();
+        List<Finding> findings = new ConfigCollector().scan(folder).findings();
+        Set<Item> expected = new TreeSet<>();
+        Map<String, String> places = new HashMap<>();
+        for (Map.Entry<String, List<Object>> entry : evidenceKey(folder, "settings").entrySet()) {
+            String[] place = entry.getKey().split(" \\| ", 2);
+            String at = place[0];
+            if (place.length == 2) {
+                List<String> lines = Files.readAllLines(folder.resolve(at));
+                int line = IntStream.range(0, lines.size()).filter(i -> lines.get(i).contains(place[1])).findFirst()
+                        .orElseThrow(() -> new IllegalStateException("The answer key names a line that is not there: " + entry.getKey()));
+                at += ":" + (line + 1);
+            }
+            places.put(at, entry.getKey());
+            entry.getValue().forEach(a -> expected.add(new Item(entry.getKey(), a.toString(), false)));
+        }
+        Set<Item> found = new TreeSet<>();
+        for (Finding f : findings) {
+            String line = f.location().path() + ":" + f.location().line();
+            found.add(new Item(places.getOrDefault(line, places.getOrDefault(f.location().path(), line)), name(f), false));
+        }
+        return new Score(places.size(), expected, found, List.of(), timed(findings, clock));
+    }
+
+    /** Scores findings from a running program against one part of {@code evidence-key.yaml}. */
+    static Score scoreObserved(Path folder, String part, List<Finding> findings) throws IOException {
+        Map<String, List<Object>> key = evidenceKey(folder, part);
+        Map<String, String> markers = new HashMap<>();
+        markers(folder).forEach((place, id) -> markers.put(place.replaceFirst("^.*?(src/)?(main|test)/java/", ""), id));
+        Set<Item> expected = new TreeSet<>();
+        key.forEach((id, names) -> names.forEach(a -> expected.add(new Item(id, a.toString(), false))));
+        Set<Item> found = new TreeSet<>();
+        for (Finding f : findings) {
+            String path = f.location().path();
+            String id = key.containsKey(f.api()) ? f.api() : path.contains("://") ? path : marker(markers, f.location());
+            String file = path.substring(path.lastIndexOf('/') + 1);
+            found.add(new Item(key.containsKey(file) ? file : id, name(f), false));
+        }
+        return new Score(key.size(), expected, found, List.of(), timed(findings, System.nanoTime()));
+    }
+
+    private static ScanResult timed(List<Finding> findings, long clock) {
+        return new ScanResult("benchmark", "benchmark", Instant.now(), (System.nanoTime() - clock) / 1_000_000, findings,
+                new Coverage(0, List.of(), List.of(), Map.of()));
+    }
+
+    private static String name(Finding f) {
+        return f.resolution() == Resolution.UNRESOLVED ? "unresolved" : f.algorithm().displayName();
+    }
+
+    private static String marker(Map<String, String> markers, Location at) {
+        return markers.getOrDefault(at.path() + ":" + at.line(), at.toString());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, List<Object>> evidenceKey(Path folder, String part) throws IOException {
+        return ((Map<String, Map<String, List<Object>>>) new Yaml().load(Files.readString(folder.resolve("evidence-key.yaml")))).get(part);
     }
 
     private static Map<String, String> markers(Path folder) throws IOException {

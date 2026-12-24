@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: web-tls}
+type: kubernetes.io/tls
+data:
+  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSURGVENDQWYyZ0F3SUJBZ0lVTWN2N3UzTnEwcFhsMFlRU3AwMmd0ekdzbGlnd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0dqRVlNQllHQTFVRUF3d1BZMngxYzNSbGNpNWxlR0Z0Y0d4bE1CNFhEVEkyTVRJeU5ERTNNall3T1ZvWApEVFEyTVRJeE9URTNNall3T1Zvd0dqRVlNQllHQTFVRUF3d1BZMngxYzNSbGNpNWxlR0Z0Y0d4bE1JSUJJakFOCkJna3Foa2lHOXcwQkFRRUZBQU9DQVE4QU1JSUJDZ0tDQVFFQTRFblRaSGNXc0M3ZHY3V01aeDZBcGN1MHBzblEKU2dPKytRM3pWWUYxeTVuZGhxNmhKTDBFcTZta3lNY20zcjF2ZmF4V0plNzZoSG0rQ2x1dmtycXVqMkR1eUtlYgpKM1ZQTk5wZ3BKSDNqMzlLWFlKNUIyMmV0ZlhPWnBiaWs0b3NPS05uMGRaUnNlejhScm1nSHU4bkJodjlwZHpHClp6c2ZVVm8vWXVmY1FqYWppY0RZNmF6VzZSMFcrTzVCbVNlUFN1d1EzRnVCdVlYTS9Vc3pTeGY0aWw3NkRzVDIKeU5aTk5ad3RQTHJmdkNFbElMQkNyb1dtTStzVjVpcXJCZ3ZkenAwQmZuSmpZYTJ6SEdZS2Y1OUs2ZW1TSTJkbwp1VkNCSldUN1RSK1JjVldyZi9SMjgvR0xWRTZyNnM3NmVkckQwVkxnR0tINWJIamQ0dkV0T3N4alJRSURBUUFCCm8xTXdVVEFkQmdOVkhRNEVGZ1FVejB3a29UZXBUQXpvNnIzOWJ3QzVzSVVDM3Rnd0h3WURWUjBqQkJnd0ZvQVUKejB3a29UZXBUQXpvNnIzOWJ3QzVzSVVDM3Rnd0R3WURWUjBUQVFIL0JBVXdBd0VCL3pBTkJna3Foa2lHOXcwQgpBUXNGQUFPQ0FRRUFZdm52bDdSYkJUOHBLZjNEbTJlQklwSGNDMy9IbWM2ZGp1Y0lIVlpwaFdtZHhUVWp1cFd4Ci9BUHp2Y3ZzL0IwNURWWU9YNDN3eVRPTFVCaXhFeGtpMG1aUGFOandLM0ZhNnlTMW5NT3NNbFUyaVk5b0o5L0kKN0EvR1RVaW9HQkwzR2piL3dMZFEvS1ZqMlJnSTNVZ2JmTU5CSUgxZkFLV1Y5OUd6VS9HbHAwZDFTSW5qcnBoRgovVnVFbnNmcGZ0QjZMRFBUMHpKWmFOWUtqUW1rWjVGajVFck0vU3VHYVc4bXYxeVFTVVUrQzBiVW9USlhObk50Cnc2eGdWckxhTXl4UEVLZVVhZ0UzWlVXMlAzSzlISllKclluTmZ0bThCQlIvY0k3SS9ENkFGQkp2Z3RCVEpkeTUKdmRnZzNPOHRjTVZDYVduYmJCKzA3YkNsck9nZXFNaGlwdz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: web}
+data:
+  default.conf: |
+    server {
+      ssl_protocols TLSv1.3;
+    }
+  app.properties: |
+    app.digest=SHA3-512
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata: {name: edge}
+spec:
+  servers:
+    - port: {number: 443, name: https, protocol: HTTPS}
+      tls:
+        mode: SIMPLE
+        minProtocolVersion: TLSV1_2
+        cipherSuites: [ECDHE-RSA-AES256-GCM-SHA384]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: web}
+spec:
+  secretName: web
+  privateKey:
+    algorithm: RSA
+    size: 4096
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata: {name: strict}
+spec:
+  minVersion: VersionTLS12
+  curvePreferences: [CurveP256]
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: {name: lb}
+spec:
+  trafficPolicy:
+    loadBalancer: {consistentHash: {httpHeaderName: x-user}}

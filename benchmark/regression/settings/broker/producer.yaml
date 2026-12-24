@@ -1,0 +1,4 @@
+producer:
+  bootstrap.servers: broker:9093
+  security.protocol: PLAINTEXT
+  ssl.cipher.suites: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA256"

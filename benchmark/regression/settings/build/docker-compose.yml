@@ -1,0 +1,12 @@
+services:
+  orders:
+    image: orders:1
+    environment:
+      - SERVER_SSL_ENABLED_PROTOCOLS=TLSv1.2
+      - ORDERS_FILE_DIGEST=SHA-512
+      - LOG_LEVEL=info
+  proxy:
+    image: proxy:1
+    environment:
+      TLS_MIN_VERSION: "1.1"
+      JWT_ALGORITHM: RS256

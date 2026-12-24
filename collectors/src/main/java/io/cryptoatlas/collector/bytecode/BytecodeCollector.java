@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -91,7 +92,9 @@ public final class BytecodeCollector {
         }
         Project project = new Project(units, settings);
         CallGraph graph = new CallGraph(project, entries);
-        CryptoFinder finder = new CryptoFinder(project, rules, m -> m.owner.origin.isEmpty() || graph.reaches(m));
+        Predicate<Method> runs = m -> m.owner.origin.isEmpty() || graph.reaches(m);
+        project.onlyCallersIn(runs);
+        CryptoFinder finder = new CryptoFinder(project, rules, runs);
         List<Finding> findings = new ArrayList<>();
         Map<Location, Method> methods = methodsByLine(units);
         for (Finding f : finder.find()) {

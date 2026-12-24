@@ -1,0 +1,56 @@
+# What the settings, the running app and its server show, written by reading the files, not by running the scanner.
+#
+# settings   "file | text" means the first line that contains the text; "file" alone means anywhere in it.
+#            A hybrid key exchange counts as its post-quantum part.
+# recording  what a recording of the app shows, by marked line. The JVM names a cipher without its mode.
+#            Lines in a library are given as the source file's name.
+# network    what the app's server accepts.
+
+settings:
+  'app/src/main/resources/application.yml | enabled-protocols': [TLS-1.3]
+  'app/src/main/resources/fernway.p12': [EC-P-256, ECDSA-SHA-384]
+  'identity/src/main/resources/application.yml | document-algorithm': [ECDSA-SHA-384]
+  'identity/src/main/resources/application.yml | digest: SHA-512': [SHA-512]
+  'identity/src/main/resources/application.yml | digest: SHA3-256': [SHA3-256]
+  'deploy/Dockerfile | namedGroups': [ML-KEM-768, ECDH-X25519]
+  'deploy/nginx/nginx.conf | TLSv1.2 TLSv1.3': [TLS-1.2, TLS-1.3]
+  'deploy/nginx/nginx.conf | ssl_ciphers': [ECDH, RSASSA-PKCS1, AES-128-GCM, RSAES-PKCS1, 3DES-CBC]
+  'deploy/nginx/nginx.conf | ssl_ecdh_curve': [ECDH-X25519, ECDH-P-256]
+  'deploy/nginx/nginx.conf | TLSv1 TLSv1.1': [TLS-1.0, TLS-1.1]
+  'deploy/ssh/sshd_config | KexAlgorithms': [ML-KEM-768, FFDH-2048]
+  'deploy/ssh/sshd_config | Ciphers': [AES-256-GCM, 3DES-CBC]
+  'deploy/ssh/sshd_config | MACs': [HMAC-SHA-256, HMAC-MD5]
+  'deploy/ssh/sshd_config | HostKeyAlgorithms': [EdDSA-Ed25519, RSASSA-PKCS1-SHA-1]
+  'deploy/kafka.properties | security.protocol': [TLS]
+  'deploy/kafka.properties | sasl.mechanism': [PBKDF2-SHA-512]
+  'deploy/kafka.properties | ssl.enabled.protocols': [TLS-1.2]
+  'deploy/kafka.properties | ssl.cipher.suites': [ECDH, RSASSA-PKCS1, AES-256-GCM]
+  'deploy/k8s/pay.yaml | algorithm: ECDSA': [EC-P-256]
+  'deploy/k8s/pay.yaml | ssl-protocols': [TLS-1.2, TLS-1.3]
+  'deploy/k8s/pay.yaml | value: SHA-256': [SHA-256]
+  'deploy/make-keys.sh | openssl req': [RSA-2048, SHA-256]
+  'deploy/make-keys.sh | openssl genpkey': [EC-P-384]
+  'deploy/make-keys.sh | keytool': [DSA-1024]
+  'deploy/keys/server.key': [RSA-2048]
+  'deploy/keys/server.pem': [RSA-2048, RSASSA-PKCS1-SHA-256]
+  'deploy/keys/old-partner.crt': [RSA-1024, RSASSA-PKCS1-SHA-1]
+  'deploy/keys/partner-ec.pem': [EC-P-384]
+  'deploy/keys/partners.jks': [RSA-1024, RSASSA-PKCS1-SHA-1]
+
+recording:
+  AK001: [SHA-256]
+  AK007: [AES]
+  AK018: [HMAC-SHA-256]
+  AK037: [PBKDF2-SHA-1]
+  AK038: [ECDH]
+  AK075: [SHA-1]
+  AK081: [SHA-1]
+  AK102: [3DES]
+  AK103: [HMAC-MD5]
+  AK104: [MD5]
+  DigestUtils.java: [MD5]
+  'tls://clients': [TLS-1.2, ECDH, ECDSA, AES-256-GCM]
+
+network:
+  'TLS version': [TLS-1.2]
+  'certificate CN=localhost': [EC-P-256]

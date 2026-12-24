@@ -1,0 +1,7 @@
+server:
+  port: 8443
+  ssl:
+    enabled-protocols: TLSv1.3
+    key-store: classpath:fernway.p12
+    key-store-password: fernway-lab
+    key-store-type: PKCS12

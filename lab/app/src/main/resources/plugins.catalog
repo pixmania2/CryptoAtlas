@@ -1,0 +1,6 @@
+# Loaded by Plugins. Not a settings format that Crypto Atlas reads.
+export=DESede/CBC/PKCS5Padding
+package=java.security
+type=MessageDigest
+name=MD5
+retired=MD2

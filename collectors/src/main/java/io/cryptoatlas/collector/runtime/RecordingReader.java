@@ -73,6 +73,8 @@ public final class RecordingReader {
         return Map.entry(type, new String[] {api, scheme});
     }
 
+    private static final int FIRST_CLIENT_PORT = 32768;
+
     private final UnaryOperator<String> sourceOf;
     private final Map<Key, Seen> seen = new LinkedHashMap<>();
     private final List<String> notes = new ArrayList<>();
@@ -133,8 +135,13 @@ public final class RecordingReader {
         }
         String name = e.getString("algorithm");
         List<Algorithm> read = CryptoRules.read(service[1], name);
-        // The provider and the key size are not part of the request, so only the name is certain.
-        add(location(caller), service[0] + ".getInstance", name, read.getFirst(),
+        Algorithm algorithm = read.getFirst();
+        if (service[1].equals("cipher") && !name.contains("/")) {
+            // The JVM reports the provider's service, which for "AES/GCM/NoPadding" is only "AES". The mode is unknown,
+            // which is not the same as the default mode that a program gets when it asks for "AES".
+            algorithm = name.equalsIgnoreCase("RSA") ? AlgorithmNames.keyPair(name) : algorithm.withMode(null, null);
+        }
+        add(location(caller), service[0] + ".getInstance", name, algorithm,
                 name + " from provider " + e.getString("provider"));
     }
 
@@ -149,6 +156,9 @@ public final class RecordingReader {
         boolean entered = false;
         for (RecordedFrame frame : trace.getFrames()) {
             String type = frame.getMethod().getType().getName();
+            if (type.startsWith("java.lang.reflect.") || type.startsWith("jdk.internal.reflect.") || type.startsWith("java.lang.invoke.")) {
+                continue; // called by reflection, so the caller is further out
+            }
             boolean lookup = type.startsWith("java.security.") || type.startsWith("javax.crypto.") || type.startsWith("javax.net.ssl.")
                     || type.startsWith("sun.security.jca.");
             if (lookup) {
@@ -185,7 +195,9 @@ public final class RecordingReader {
     }
 
     private void handshake(RecordedEvent e) {
-        String peer = e.getString("peerHost") + ":" + e.getInt("peerPort");
+        // A high port belongs to a client that connected to this program, and every client has another one.
+        boolean incoming = e.getInt("peerPort") >= FIRST_CLIENT_PORT;
+        String peer = incoming ? "clients" : e.getString("peerHost") + ":" + e.getInt("peerPort");
         RecordedFrame frame = onBehalfOf(e.getStackTrace());
         Location at = frame == null ? new Location("tls://" + peer, 0, "TLS connection") : location(frame);
         String version = e.getString("protocolVersion");

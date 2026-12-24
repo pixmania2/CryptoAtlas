@@ -43,7 +43,7 @@ public final class EvidenceJoiner {
      */
     public record Service(String name, List<String> paths, List<String> endpoints) {
         private boolean owns(Finding f) {
-            return paths.stream().anyMatch(p -> p.isEmpty() || f.location().path().startsWith(p.endsWith("/") ? p : p + "/"));
+            return paths.stream().anyMatch(p -> p.isEmpty() || f.location().path().equals(p) || f.location().path().startsWith(p.endsWith("/") ? p : p + "/"));
         }
     }
 
@@ -159,7 +159,9 @@ public final class EvidenceJoiner {
 
     /** The JVM can report less detail than source shows, for example {@code AES} for {@code AES/GCM/NoPadding}. */
     private static boolean agrees(Algorithm expected, Algorithm seen) {
-        return expected.primitive() != Primitive.UNKNOWN && expected.family().equals(seen.family())
+        boolean sameFamily = expected.family().equals(seen.family())
+                || seen.family().equals("RSA") && expected.family().startsWith("RSAES-");
+        return expected.primitive() != Primitive.UNKNOWN && sameFamily
                 && (seen.mode() == null || seen.mode().equals(expected.mode()) || expected.mode() == null)
                 && (seen.digest() == null || seen.digest().equals(expected.digest()))
                 && (seen.keyBits() == null || expected.keyBits() == null || seen.keyBits().equals(expected.keyBits()))

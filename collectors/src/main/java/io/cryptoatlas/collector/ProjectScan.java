@@ -60,7 +60,7 @@ public final class ProjectScan {
         ScanResult source = java.scan(root, toolVersion);
         EvidenceJoiner joiner = new EvidenceJoiner(java.sourcePaths()).source(source.findings());
 
-        Found found = look(root);
+        Found found = look(root, estate);
         Map<String, String> sources = new HashMap<>();
         List<LibraryUse> used = List.of();
         int classes = 0;
@@ -123,11 +123,14 @@ public final class ProjectScan {
                 findings, source.coverage().with(classes, used, notes), joined.conflicts());
     }
 
-    private static Found look(Path root) throws IOException {
+    private static Found look(Path root, Estate estate) throws IOException {
         Found found = new Found(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                if (estate.excludes(root.relativize(dir))) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
                 String path = "/" + root.relativize(dir).toString().replace('\\', '/');
                 if (path.endsWith("/target/classes") || path.matches(".*/build/classes/\\w+/main")) {
                     found.classFolders.add(dir);
@@ -140,6 +143,9 @@ public final class ProjectScan {
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (estate.excludes(root.relativize(file))) {
+                    return FileVisitResult.CONTINUE;
+                }
                 String name = file.getFileName().toString();
                 if (name.endsWith(".jfr")) {
                     found.recordings.add(file);

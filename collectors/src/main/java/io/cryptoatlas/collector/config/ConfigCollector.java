@@ -1,5 +1,6 @@
 package io.cryptoatlas.collector.config;
 
+import io.cryptoatlas.collector.Estate;
 import io.cryptoatlas.collector.config.KeyFiles.Contents;
 import io.cryptoatlas.collector.config.SettingRules.Match;
 import io.cryptoatlas.core.algorithm.Algorithm;
@@ -47,13 +48,20 @@ public final class ConfigCollector {
     }
 
     private static final long MAX_SIZE = 5_000_000;
-    private static final Set<String> SKIPPED = Set.of(".git", "target", "build", "node_modules", ".gradle", ".idea", "atlas-out", "dist");
+    private static final Set<String> SKIPPED = Set.of(".git", "target", "node_modules", ".gradle", ".idea", "atlas-out", "dist");
     private static final Pattern NGINX = Pattern.compile(
-            "^\\s*((?:proxy_|grpc_)?ssl_(?:protocols|ciphers|ecdh_curve)|SSLProtocol|SSLProxyProtocol|SSLCipherSuite|SSLOpenSSLConfCmd)\\s+([^;#]+)", Pattern.MULTILINE);
+            "(?:^|[{;])\\s*((?:proxy_|grpc_)?ssl_(?:protocols|ciphers|ecdh_curve|conf_command))\\s+([^;#]+);", Pattern.MULTILINE);
+    private static final Pattern APACHE = Pattern.compile(
+            "^\\s*(SSL(?:Proxy)?(?:Protocol|CipherSuite)|SSLOpenSSLConfCmd)[ \\t]+((?:[^\\n\\\\]|\\\\\\n)+)", Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
     private static final Pattern SSH = Pattern.compile(
             "^\\s*(KexAlgorithms|Ciphers|MACs|HostKeyAlgorithms|PubkeyAccepted(?:Algorithms|KeyTypes)|CASignatureAlgorithms)[\\s=]+(\\S+)",
             Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
     private static final Pattern ENVIRONMENT = Pattern.compile("^\\s*(?:export\\s+|ENV\\s+|ARG\\s+)?([A-Z][A-Z0-9_]+)[= ]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", Pattern.MULTILINE);
+
+    /** A line of any other .conf file, such as those of PostgreSQL, MySQL and Redis. */
+    private static final Pattern PLAIN = Pattern.compile("^[ \\t]*([A-Za-z][\\w.-]*)(?:[ \\t]*=[ \\t]*|[ \\t]+)([^\\s#;][^\\n#;]*)", Pattern.MULTILINE);
+    private static final Pattern FLAG = Pattern.compile("--([\\w.-]*(?:tls|ssl|cipher|digest)[\\w.-]*)[= ]([^\\s\"']+)");
+    private static final Pattern STORE_PASSWORD = Pattern.compile("-(?:store|key|srcstore|deststore)pass(?:word)?\\s+([^\\s\"'$]+)");
 
     private final List<Finding> findings = new ArrayList<>();
     private final Map<String, Integer> repeats = new HashMap<>();
@@ -65,16 +73,23 @@ public final class ConfigCollector {
 
     public Result scan(Path folder) throws IOException {
         root = folder.toAbsolutePath().normalize();
+        Estate estate = Estate.read(root);
         List<Path> found = new ArrayList<>();
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                if (estate.excludes(root.relativize(dir)) || isGradleOutput(dir)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
                 boolean skip = !dir.equals(root) && SKIPPED.contains(dir.getFileName().toString());
                 return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (estate.excludes(root.relativize(file))) {
+                    return FileVisitResult.CONTINUE;
+                }
                 if (attrs.isRegularFile() && attrs.size() <= MAX_SIZE) {
                     found.add(file);
                 }
@@ -96,6 +111,12 @@ public final class ConfigCollector {
             contents(contents, path, 0);
         }
         return new Result(findings, files, notes);
+    }
+
+    /** Many projects keep Dockerfiles and scripts in a folder named build, so the name alone does not decide. */
+    private static boolean isGradleOutput(Path dir) {
+        return dir.endsWith("build") && (Files.isDirectory(dir.resolve("classes")) || Files.isDirectory(dir.resolve("tmp"))
+                || Files.exists(dir.resolveSibling("build.gradle")) || Files.exists(dir.resolveSibling("build.gradle.kts")));
     }
 
     private String relative(Path file) {
@@ -174,7 +195,14 @@ public final class ConfigCollector {
             }
             case "conf" -> {
                 directives(NGINX, text, path, offset);
+                directives(APACHE, text, path, offset);
                 directives(SSH, text, path, offset);
+                Matcher m = PLAIN.matcher(text);
+                while (m.find()) {
+                    if (!NGINX.matcher(m.group()).find() && !APACHE.matcher(m.group()).find() && !SSH.matcher(m.group()).find()) {
+                        setting(m.group(1), m.group(2), path, offset + lineAt(text, m.start(1)));
+                    }
+                }
             }
             case null, default -> {
             }
@@ -191,11 +219,14 @@ public final class ConfigCollector {
         Matcher m = pattern.matcher(text);
         while (m.find()) {
             String key = m.group(1);
-            String value = m.group(2).strip().replaceAll("[\"']", "");
+            String value = m.group(2).strip().replaceAll("[\"']", "").replace("\\\n", " ");
             int line = offset + lineAt(text, m.start(1));
             String lower = key.toLowerCase(Locale.ROOT);
             List<Match> matches;
-            if (pattern == SSH) {
+            if (lower.endsWith("conf_command") || lower.equals("sslopensslconfcmd")) { // carries an OpenSSL setting of its own
+                String[] inner = value.split("\\s+", 2);
+                matches = inner.length < 2 ? List.of() : SettingRules.read(inner[0], inner[1]);
+            } else if (pattern == SSH) {
                 matches = SettingRules.ssh(value);
             } else if (lower.contains("cipher")) {
                 matches = SettingRules.suites(value);
@@ -237,8 +268,23 @@ public final class ConfigCollector {
     }
 
     private void script(String text, String path, int offset) {
+        Matcher password = STORE_PASSWORD.matcher(text);
+        while (password.find()) {
+            passwords.add(password.group(1));
+        }
+        flags(text, path, offset);
         for (Commands.Use use : Commands.read(text)) {
             report(use.api(), List.of(use.match()), path, offset + use.line());
+        }
+    }
+
+    private void flags(String text, String path, int offset) {
+        Matcher flag = FLAG.matcher(text);
+        while (flag.find()) {
+            int start = text.lastIndexOf('\n', flag.start()) + 1;
+            if (!text.substring(start, flag.start()).stripLeading().startsWith("#")) {
+                setting(flag.group(1), flag.group(2), path, offset + lineAt(text, flag.start()));
+            }
         }
     }
 
@@ -275,6 +321,10 @@ public final class ConfigCollector {
     private void walk(Node node, String prefix, String kind, String path, int offset) {
         switch (node) {
             case MappingNode map -> {
+                if (!prefix.isEmpty() && scalar(map, "kind") != null && scalar(map, "apiVersion") != null) {
+                    walk(map, "", scalar(map, "kind"), path, offset); // one resource inside a List
+                    return;
+                }
                 String name = scalar(map, "name");
                 if (name != null && child(map, "value") instanceof ScalarNode value) { // a container's environment variable
                     setting(name, value.getValue(), path, offset + line(value));
@@ -291,6 +341,13 @@ public final class ConfigCollector {
             }
             case SequenceNode list -> {
                 for (int i = 0; i < list.getValue().size(); i++) {
+                    // Docker Compose writes environment variables as "- NAME=value".
+                    if (list.getValue().get(i) instanceof ScalarNode entry && entry.getValue().matches("[A-Z][A-Z0-9_]+=.*")) {
+                        int split = entry.getValue().indexOf('=');
+                        value(new ScalarNode(entry.getTag(), entry.getValue().substring(split + 1), entry.getStartMark(), entry.getEndMark(),
+                                entry.getScalarStyle()), entry.getValue().substring(0, split), kind, path, offset);
+                        continue;
+                    }
                     walk(list.getValue().get(i), prefix + "[" + i + "]", kind, path, offset);
                 }
             }
@@ -328,7 +385,9 @@ public final class ConfigCollector {
             return;
         }
         setting(key, text, path, line);
-        if (text.contains("openssl ") || text.contains("keytool ") || text.contains("-D")) {
+        if (text.startsWith("--")) {
+            flags(text, path, line - 1);
+        } else if (text.contains("openssl ") || text.contains("keytool ") || text.contains("-D")) {
             script(text, path, line - 1);
         }
     }

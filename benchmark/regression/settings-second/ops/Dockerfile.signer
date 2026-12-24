@@ -1,0 +1,4 @@
+FROM alpine
+RUN ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:4096", "-out", "k.pem"]
+RUN ssh-keygen -q -t ecdsa -b 384 -N '' -f /etc/ssh/host
+ENV JAVA_TOOL_OPTIONS -Dhttps.cipherSuites=TLS_RSA_WITH_3DES_EDE_CBC_SHA

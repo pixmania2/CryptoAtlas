@@ -1,0 +1,6 @@
+Host legacy
+    HostName 10.0.0.9
+    KexAlgorithms +diffie-hellman-group1-sha1
+    Ciphers=aes256-cbc
+Host *
+    HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.fernway</groupId><artifactId>fernway-lab</artifactId><version>1.0</version></parent>
+  <artifactId>app</artifactId>
+  <dependencies>
+    <dependency><groupId>com.fernway</groupId><artifactId>crypto-kit</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>gateway</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>identity</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>ledger</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>settlement</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>notifications</artifactId><version>1.0</version></dependency>
+  </dependencies>
+</project>

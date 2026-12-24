@@ -1,0 +1,6 @@
+# KexAlgorithms diffie-hellman-group1-sha1
+KexAlgorithms curve25519-sha256,ecdh-sha2-nistp384
+Ciphers chacha20-poly1305@openssh.com,aes128-ctr
+MACs hmac-sha2-512-etm@openssh.com
+HostKeyAlgorithms -ssh-rsa
+PubkeyAcceptedAlgorithms rsa-sha2-256,ecdsa-sha2-nistp256

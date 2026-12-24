@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Everything lowered from one scan, with the lookups that value tracking needs. */
 public final class Project {
@@ -26,6 +27,7 @@ public final class Project {
     private final Map<String, List<CallSite>> callsByName = new HashMap<>();
     private final Map<String, List<CallSite>> constructions = new HashMap<>();
     private final Config config;
+    private Predicate<Method> live = m -> true;
 
     public Project(Collection<CodeUnit> units, Config config) {
         this.units = List.copyOf(units);
@@ -55,6 +57,11 @@ public final class Project {
         }
     }
 
+    /** Ignores the values passed by methods that never run, such as the unused parts of a library. */
+    public void onlyCallersIn(Predicate<Method> methods) {
+        live = methods;
+    }
+
     public List<CodeUnit> units() {
         return units;
     }
@@ -68,7 +75,7 @@ public final class Project {
     }
 
     List<CallSite> constructions(String type) {
-        return constructions.getOrDefault(type, List.of());
+        return constructions.getOrDefault(type, List.of()).stream().filter(c -> c.caller() == null || live.test(c.caller())).toList();
     }
 
     /** Calls that can run {@code method}, including calls made through a supertype. */
@@ -80,7 +87,7 @@ public final class Project {
         for (CallSite call : callsByName.getOrDefault(method.name, List.of())) {
             String owner = ((Expr.Call) call.site()).owner();
             boolean reference = call.args().size() == 1 && call.args().getFirst() instanceof Expr.Unknown;
-            if ((method.accepts(call.args().size()) || reference)
+            if (live.test(call.caller()) && (method.accepts(call.args().size()) || reference)
                     && (isSubtype(method.owner.name, owner) || isSubtype(owner, method.owner.name))) {
                 callers.add(call);
             }
