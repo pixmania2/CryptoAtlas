@@ -1,0 +1,37 @@
+server:
+  ssl:
+    protocol: TLSv1.2
+    ciphers: >-
+      TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384,
+      TLS_RSA_WITH_AES_256_GCM_SHA384
+    key-store: classpath:identity.jks
+    key-store-password: "s3cret-test"
+    key-alias: identity
+management:
+  endpoints: {web: {exposure: {include: "*"}}}
+spring:
+  kafka:
+    security: {protocol: SSL}
+    properties:
+      ssl.enabled.protocols: TLSv1.3
+      ssl.endpoint.identification.algorithm: ""
+  cloud:
+    gateway:
+      routes:
+        - id: digest-auth
+          uri: https://example.com
+security:
+  jwt:
+    algorithm: PS512
+    secret: not-a-real-secret
+  password:
+    encoder: argon2
+  encryption:
+    algorithm: AES/ECB/PKCS5Padding
+    key-size: 256
+  file-hash: SHA-384
+  signature:
+    algorithm: SHA256withRSA
+---
+spring.config.activate.on-profile: partner
+security.jwt.algorithm: HS256

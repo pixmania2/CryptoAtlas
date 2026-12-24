@@ -10,6 +10,7 @@ import io.cryptoatlas.core.algorithm.Algorithm;
 import io.cryptoatlas.core.algorithm.AlgorithmNames;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.Coverage;
+import io.cryptoatlas.core.model.Evidence;
 import io.cryptoatlas.core.model.EvidenceLevel;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.core.model.Location;
@@ -86,6 +87,12 @@ class ReportSchemaTest {
             findings.add(new Finding(Finding.identity(at, "api", a.displayName(), findings.size()), "rule", "api", a,
                     unknown ? null : a.displayName(), unknown ? Resolution.UNRESOLVED : Resolution.RESOLVED,
                     EvidenceLevel.DECLARED, CodeContext.PRODUCTION, at, true, List.of(new Step("field NAME", at))));
+        }
+        for (String path : List.of("conf/store.p12", "tls://localhost:443", "certificate:0a", "lib.jar!/org/acme/A.java")) { // places without a line
+            Location at = new Location(path, 0, "certificate CN=a");
+            findings.add(new Finding(Finding.identity(at, "api", "RSA", 1), "rule", "api", AlgorithmNames.keyPair("RSA"), "RSA", Resolution.RESOLVED,
+                    EvidenceLevel.CONFIGURED, CodeContext.PRODUCTION, at, true, List.of())
+                    .withProof(List.of(new Evidence(EvidenceLevel.CONFIGURED, "a certificate", at))));
         }
         Coverage coverage = new Coverage(1, List.of("Broken.java"), List.of(), Map.of("kt", 2));
         return new ScanResult("sample", "0.1.0", Instant.parse("2026-01-01T00:00:00Z"), 5, findings, coverage);

@@ -1,0 +1,33 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jws-algorithms: RS512
+          issuer-uri: https://login.example.com
+  ssl:
+    bundle:
+      jks:
+        orders:
+          keystore:
+            location: classpath:orders.p12
+            password: ${ORDERS_STORE_PASSWORD:orders-test}
+            type: PKCS12
+          options:
+            enabled-protocols: [TLSv1.2, TLSv1.3]
+            ciphers: TLS_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+  datasource:
+    url: jdbc:postgresql://db/orders?sslmode=require
+app:
+  description: Uses RSA and MD5 nowhere
+  password-hash: bcrypt
+  tokens:
+    signing-algorithm: ES256
+    refresh-algorithm: HS256
+  export:
+    transformation: AES/CBC/PKCS5Padding
+  routing:
+    algorithm: round-robin
+  cache:
+    key-hash: murmur3
+  checksum: SHA-1

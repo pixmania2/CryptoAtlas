@@ -1,0 +1,5 @@
+cluster.name: orders-md5
+xpack.security.transport.ssl.supported_protocols: ["TLSv1.3"]
+xpack.security.http.ssl.cipher_suites:
+  - TLS_AES_256_GCM_SHA384
+xpack.security.authc.password_hashing.algorithm: pbkdf2_stretch

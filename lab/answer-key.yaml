@@ -69,3 +69,8 @@ AK079: {algorithms: [DSA-SHA-256]}
 AK080: {algorithms: [SHA1PRNG]}
 AK081: {certainty: unresolved}
 AK090: {test: [MD2]}
+AK100: {algorithms: [TLS]}
+AK101: {algorithms: [TLS-1.2]}
+AK102: {certainty: unresolved}
+AK103: {certainty: unresolved}
+AK105: {certainty: unresolved}

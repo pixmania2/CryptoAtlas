@@ -1,0 +1,6 @@
+# Tells Crypto Atlas which files, recordings and addresses belong together.
+services:
+  - name: pay
+    paths: [app, deploy/Dockerfile]
+    endpoints: ["localhost:8443"]
+exclude: [answer-key.yaml, evidence-key.yaml]

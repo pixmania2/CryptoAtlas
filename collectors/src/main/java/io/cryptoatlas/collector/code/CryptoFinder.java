@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Applies the rules to a lowered project and turns each match into findings. */
 public final class CryptoFinder {
@@ -52,7 +53,15 @@ public final class CryptoFinder {
     private final List<Finding> findings = new ArrayList<>();
     private final Map<String, Integer> repeats = new HashMap<>();
 
+    private final Predicate<Method> included;
+
     public CryptoFinder(Project project, CryptoRules rules) {
+        this(project, rules, m -> true);
+    }
+
+    /** @param included methods to report on; the others are still used to trace values */
+    public CryptoFinder(Project project, CryptoRules rules, Predicate<Method> included) {
+        this.included = included;
         this.project = project;
         this.rules = rules;
         this.evaluator = new Evaluator(project, rules.constants());
@@ -72,6 +81,9 @@ public final class CryptoFinder {
     private void forEachSite(SiteVisitor visitor) {
         for (CodeUnit unit : project.units()) {
             for (Method method : unit.methods) {
+                if (!included.test(method)) {
+                    continue;
+                }
                 for (Expr site : method.sites) {
                     visitor.visit(site, method);
                 }
@@ -134,10 +146,10 @@ public final class CryptoFinder {
                     case 192, 224, 256, 384, 521 -> "P-" + size.bits;
                     default -> null;
                 };
-                boolean fits = curve != null && !curve.startsWith("ML-") && AlgorithmNames.curveBits(curve) != null;
+                boolean fits = curve != null && curve.matches(".*[A-Za-z].*") && !curve.startsWith("ML-") && AlgorithmNames.curveBits(curve) != null;
                 return fits ? a.withCurve(curve).withKeyBits(AlgorithmNames.curveBits(curve)) : null;
             }
-            case "RSA", "RSASSA-PSS", "DSA", "FFDH", "ElGamal" -> {
+            case "RSA", "RSASSA-PSS", "RSASSA-PKCS1", "DSA", "FFDH", "ElGamal" -> {
                 return size.bits != null && size.bits >= 512 ? a.withKeyBits(size.bits) : null;
             }
             case "ML-KEM", "ML-DSA" -> {
@@ -145,7 +157,7 @@ public final class CryptoFinder {
                         ? a.withKeyBits(Integer.valueOf(size.named.substring(7))) : null;
             }
             default -> {
-                return size.bits != null && size.bits <= 512 ? a.withKeyBits(size.bits) : null;
+                return size.bits != null && size.bits >= 40 && size.bits <= 512 ? a.withKeyBits(size.bits) : null;
             }
         }
     }
@@ -156,20 +168,20 @@ public final class CryptoFinder {
         switch (site) {
             case Expr.Call c -> {
                 Rule rule = rules.call(c.owner(), c.name());
-                if (rule != null && project.unit(c.owner()) == null) {
+                if (rule != null && isLibrary(c.owner(), method)) {
                     report(new Match(rule, c.owner() + "." + c.name(), c, method, c.typed()), c.args());
                 }
             }
             case Expr.New n -> {
                 Rule rule = rules.constructor(n.type());
-                if (rule != null && project.unit(n.type()) == null) {
+                if (rule != null && isLibrary(n.type(), method)) {
                     report(new Match(rule, "new " + n.type(), n, method, n.typed()), n.args());
                 } else if (EC_SPEC.equals(n.type()) && !usedSpecs.contains(n)) {
                     report(new Match(new Rule("jca-curve", "tlsGroup", 0, null, false), "new " + n.type(), n, method, n.typed()), n.args());
                 }
             }
             case Expr.Field f -> {
-                Rule rule = f.owner() == null || project.unit(f.owner()) != null ? null : rules.symbol(f.owner(), f.name());
+                Rule rule = f.owner() == null || !isLibrary(f.owner(), method) ? null : rules.symbol(f.owner(), f.name());
                 if (rule != null) {
                     report(new Match(rule, f.owner() + "." + f.name(), f, method, f.typed()), List.of());
                 }
@@ -177,6 +189,12 @@ public final class CryptoFinder {
             default -> {
             }
         }
+    }
+
+    /** A crypto library's calls to its own classes are not uses of that library. */
+    private boolean isLibrary(String type, Method from) {
+        CodeUnit unit = project.unit(type);
+        return unit == null || !unit.origin.equals(from.owner.origin);
     }
 
     private void report(Match match, List<Expr> args) {

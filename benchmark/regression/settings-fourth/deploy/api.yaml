@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, labels: {hash: sha256}}
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: api@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          command: [sh, -c, "openssl req -x509 -newkey rsa:2048 -sha256 -nodes -keyout k -out c && java -jar a.jar"]
+          env:
+            - name: SPRING_SSL_BUNDLE_PEM_X_OPTIONS_ENABLEDPROTOCOLS
+              value: TLSv1.3
+            - name: APP_SIGNATURE_ALGORITHM
+              value: SHA1withRSA
+            - name: PASSWORD
+              valueFrom: {secretKeyRef: {name: x, key: y}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: g}
+spec:
+  listeners: [{name: https, port: 443, protocol: HTTPS, tls: {mode: Terminate}}]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: c}
+spec: {secretName: c, privateKey: {algorithm: ECDSA, size: 521}}
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: Kafka
+metadata: {name: k}
+spec:
+  kafka:
+    config:
+      ssl.cipher.suites: TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+      ssl.enabled.protocols: TLSv1.2
+    authorization: {type: simple}
+    listeners:
+      - {name: tls, port: 9093, type: internal, tls: true, authentication: {type: scram-sha-512}}

@@ -1,0 +1,20 @@
+server.ssl:
+  enabled-protocols: "TLSv1.3,TLSv1.2"
+  key-store-type: JKS
+  trust-store: file:/etc/trust.p12
+spring:
+  rsocket.server.ssl.protocol: TLS
+  security.oauth2.authorizationserver.client.web.registration:
+    client-authentication-methods: [private_key_jwt]
+  security.oauth2.authorizationserver.client.web.token:
+    id-token-signature-algorithm: ES512
+  mail.properties.mail.smtp.ssl.protocols: TLSv1.2
+  datasource.password: hunter2
+crypto:
+  field-cipher: AES/GCM/NoPadding
+  mac-algorithm: HmacSHA512
+  kdf: {algorithm: PBKDF2WithHmacSHA256, iterations: 210000}
+  old: {digest-algorithm: "${OLD_DIGEST:MD5}"}
+sort:
+  algorithm: quick
+logging.level.org.apache.http.ssl: DEBUG

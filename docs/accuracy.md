@@ -1,34 +1,77 @@
-# Accuracy of the Java engine
+# Accuracy
 
-Measured on 24 December 2026 with version 0.1.0.
+Measured on 24 December 2026 with version 0.2.0.
 
 ## How it is scored
 
-An answer key lists every algorithm that can reach every marked line. Each pair counts once, so a call that three
+An answer key lists every algorithm that can reach every marked place. Each pair counts once, so a call that three
 algorithms can reach is three items, and naming only one of them is two misses. An algorithm reported where the key
 does not list it is a mistake.
 
 - **Caught** is the share of expected items the scanner reported.
 - **Correct** is the share of reported items that were expected.
 
-## Written test sets
+Each held-out set was written, scored once, and only then used to improve the scanner. The first scores are therefore
+the fair ones for unfamiliar input. The "now" scores guard against regressions and do not predict anything. The build
+fails if any of them drops below 95%.
 
-| Set | Places | Items | First score: caught | First score: correct | Now: caught | Now: correct |
-|---|---|---|---|---|---|---|
-| Lab (Fernway Payments) | 63 | 78 | not held out | not held out | 100% | 100% |
-| First held-out set | 32 | 41 | 85.4% | 92.1% | 97.6% | 97.6% |
-| Second held-out set, harder on purpose | 18 | 27 | 55.6% | 71.4% | 96.3% | 96.3% |
+## Java source
 
-The first scores are the fair ones for unfamiliar code. Each held-out set was written, scored once, and only then used
-to improve the scanner, so the "now" columns guard against regressions and do not predict anything. In both sets nearly
-every call was found on the first run. What was missing was mostly the algorithm name behind it.
+| Set | Items | First: caught | First: correct | Now: caught | Now: correct |
+|---|---|---|---|---|---|
+| Lab (Fernway Payments) | 83 | not held out | not held out | 100% | 100% |
+| First held-out set | 41 | 85.4% | 92.1% | 97.6% | 97.6% |
+| Second held-out set, harder on purpose | 27 | 55.6% | 71.4% | 96.3% | 96.3% |
 
-The build fails if either number for any set drops below 95%. That check runs without library jars, the harder case.
+## Compiled code
 
-## Real open source projects
+The same two sets were compiled. The source rules had been tuned on them before, but nothing had been tuned on their
+compiled form.
 
-These ten projects have no answer key. A separate text search listed every call to a standard Java `getInstance`
-crypto method, and that list was compared with the scan. "Named" means the scanner worked out at least one algorithm.
+| Set | Items | First: caught | First: correct | Now: caught | Now: correct |
+|---|---|---|---|---|---|
+| Lab | 81 | not held out | not held out | 100% | 100% |
+| First set, compiled | 41 | 87.8% | 92.3% | 97.6% | 97.6% |
+| Second set, compiled | 27 | 70.4% | 76.0% | 96.3% | 96.3% |
+
+## Settings, certificates, keys and key stores
+
+| Set | Items | First: caught | First: correct | Now: caught | Now: correct |
+|---|---|---|---|---|---|
+| Lab | 49 | 98.0% | 98.0% | 100% | 100% |
+| First held-out set | 92 | 63.0% | 95.1% | 100% | 100% |
+| Second, which also covers database servers | 66 | 60.6% | 87.0% | 100% | 100% |
+| Third | 57 | 87.7% | 96.2% | 100% | 100% |
+| Fourth | 56 | 96.4% | 96.4% | 100% | 100% |
+
+Four things about these numbers:
+
+- In the lab, the one difference was a mistake in the answer key.
+- In the first set, the scanner had also read the answer key file itself. Its "correct" score leaves that file out.
+- In the second set, one missing item was added to the key after the first score: a random generator that the scanner
+  had rightly reported.
+- In the fourth set, one file was not valid YAML because of a typing error in the test. The score above is from after
+  that was corrected and before any change to the scanner. With the broken file, 80.4% was caught and 95.7% was correct.
+
+## Running program and network
+
+The lab app is started, recorded for four seconds and probed in every build.
+
+| What | Items | Caught | Correct |
+|---|---|---|---|
+| Recording of the lab app | 15 | 100% | 100% |
+| TLS version and certificate of its server | 2 | 100% | 100% |
+
+Four calls in the lab have algorithms that source cannot show and that the app runs. The recording names all four, and
+it finds a fifth that is called through reflection and that source does not show at all. A sixth never runs, and is
+reported as "not seen". Four calls is a small number, so read this as "it works", not as a rate.
+
+These sets were not held out. The checks on real software below are the better evidence.
+
+## Real software
+
+**Ten open source projects, source.** A separate text search listed every call to a standard Java `getInstance` crypto
+method, and that list was compared with the scan. "Named" means at least one algorithm was worked out.
 
 | Project | Calls | Missed | Named |
 |---|---|---|---|
@@ -44,23 +87,42 @@ crypto method, and that list was compared with the scan. "Named" means the scann
 | WildFly Elytron | 198 | 0 | 181 |
 | **Total** | **921** | **0** | **829 (90%)** |
 
-These numbers are from after fixes. On their first runs the scanner crashed on three of the first five projects, and
-in the last five it missed 1 call of 700, because a tab in a comment made the parser reject the file. Many of the
-unnamed calls take the algorithm from a certificate, a key or a message at run time, where no source scan can know it.
+These numbers are from after the fixes of milestone 1, and milestone 2 did not change them. Many of the unnamed calls
+take the algorithm from a certificate, a key or a message at run time.
 
-This comparison shows that calls are found. It does not show that every name is right. Reading about 90 randomly
-picked findings by hand turned up three kinds of wrong name: a sibling class's algorithm, another enum constant's
-algorithm, and an unrelated class with the same method. All three are fixed and have tests. That sample was not
-repeated afterwards, so there is no measured figure for wrong names in real projects.
+**Nine published libraries, compiled against source.** The scanner read each library's jar and, separately, its source.
+Compiled code gave 363 of the 386 results that source gave, which is 94%. The largest group of the rest, 10 of 23, are
+names that the Java compiler copies into the code as plain text, so the compiled class no longer says what they were. This compares
+the two collectors with each other, so a mistake they share would not show.
 
-The CBOMs from the lab and eight of these projects were checked against the official CycloneDX 1.7 schema, with no errors.
+**Apache Kafka 4.1.** A broker with TLS and SCRAM login was recorded and probed while a client connected. The recording
+showed the SCRAM algorithms and the TLS 1.3 connection. The probe reported that the broker accepts the post-quantum
+exchange X25519MLKEM768, and OpenSSL 3.6 confirmed it. There was no answer key for the rest.
+
+**Other servers.** The probe's answers matched the settings of three OpenSSL 3.0 servers, one post-quantum OpenSSL 3.6
+server and one Apache MINA SSH server.
+
+**By hand.** Of 20 randomly picked findings from the ten projects, one had a wrong name: the curve in an SSH
+certificate. That is fixed and has a test. The comparison with compiled code turned up another, an RSA key size given
+as the size of an elliptic curve key, which is fixed too.
+
+The CBOMs of the lab, Kafka and four of the projects were checked against the official CycloneDX 1.7 schema, with no
+errors.
 
 ## Known gaps
 
-- Names read from a resource file, a database or the environment stay unresolved.
-- Calls made through reflection are not followed.
+- Names read from a resource file, a database or the environment are known only from a recording.
+- A recording shows what ran while it was made. "Not seen" never means "not used".
+- Java reports a cipher in a recording without its mode in most cases, such as `AES` for `AES/CBC/PKCS5Padding`.
+- Cryptography that bypasses the Java platform, such as direct BouncyCastle calls, does not appear in a recording.
+- Programs on older Java versions may not record algorithm requests. The scan says so.
+- Compiled code loses constants that the Java compiler copies in as text.
+- Calls made through reflection are not followed in source or compiled code.
 - A builder default that is later overwritten is still listed.
-- A shared base class can list algorithms that one of its subclasses never uses. These are marked `PARTIAL`.
-- Only Java source is read. Compiled code, Kotlin, certificates and running systems are not.
-- The same author wrote the scanner and the written test sets, so they may share blind spots. The open source projects
-  are the check on that.
+- A shared base class can list algorithms that one of its subclasses never uses.
+- Reachability is known only for a class folder or a Spring Boot or web archive, and starts at `main` methods and the
+  entry points of Spring, Jakarta, Quarkus and Micronaut. Without any, every method counts as reachable.
+- Helm templates are not read, and neither are BouncyCastle key stores or cipher groups such as `HIGH`. The scan notes
+  each of these.
+- The probe does not check SMTP, database or other connections that start in plain text and switch to TLS later.
+- The same author wrote the scanner and the written test sets, so they may share blind spots.

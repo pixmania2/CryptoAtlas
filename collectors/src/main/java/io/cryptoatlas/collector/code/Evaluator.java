@@ -236,8 +236,9 @@ public final class Evaluator {
             for (Assignment a : candidates) {
                 boolean overwritten = certain != null && a.position().order() < certain.position().order();
                 if (!overwritten && a.position().mayReach(use.position())) {
-                    result = result.or(eval(a.value(), frame, depth + 1)
-                            .via(step(use.name() + " is assigned", method, a.line())));
+                    Result assigned = eval(a.value(), frame, depth + 1);
+                    boolean named = !use.name().startsWith("#"); // a loop variable that compiled code left unnamed
+                    result = result.or(named ? assigned.via(step(use.name() + " is assigned", method, a.line())) : assigned);
                     found = true;
                 }
             }
@@ -553,7 +554,13 @@ public final class Evaluator {
     }
 
     private Result call(Expr.Call c, Frame frame, int depth) {
-        List<Method> targets = targets(c, frame);
+        List<Method> targets = new ArrayList<>(targets(c, frame));
+        if (project.unit(c.owner()) == null) {
+            // Some library somewhere has its own Map or Supplier. Only this code's own versions are likely here.
+            targets.removeIf(t -> !t.owner.origin.equals(frame.method.owner.origin));
+        } else if (c.owner().startsWith("org.springframework.core.env.")) {
+            targets.clear(); // answered from the settings files, which says more than Spring's code does
+        }
         if (!targets.isEmpty()) {
             return projectCall(c, targets, frame, depth);
         }
@@ -602,7 +609,9 @@ public final class Evaluator {
                 List<Value> selves = new ArrayList<>();
                 if (receiver != null) {
                     receiver.values.stream().map(Traced::value).filter(v -> madeBy(v, m)).forEach(selves::add);
-                    boolean certain = !receiver.open && !receiver.values.isEmpty();
+                    // "this" in an abstract class is an object of some subclass.
+                    boolean certain = !receiver.open && !receiver.values.isEmpty() && receiver.values.stream().noneMatch(v ->
+                            v.value() instanceof Made(Expr.This t, Frame f) && project.isSubtype(m.owner.name, t.type()));
                     if (certain && selves.isEmpty() && targets.size() > 1) {
                         continue; // the receiver is known to be a different implementation
                     }
@@ -832,7 +841,7 @@ public final class Evaluator {
             List<Result> elements = new ArrayList<>();
             for (Method m : frame.method.owner.methods) {
                 for (Expr site : m.sites) {
-                    if (site instanceof Expr.Call fill && sameVariable(fill.target(), variable)) {
+                    if (site instanceof Expr.Call fill && (fill.target() == n || sameVariable(fill.target(), variable))) {
                         if (fill.name().equals("put") && fill.args().size() == 2) {
                             entries.add(Map.entry(eval(fill.args().getFirst(), Frame.of(m), depth + 1),
                                     eval(fill.args().getLast(), Frame.of(m), depth + 1)));

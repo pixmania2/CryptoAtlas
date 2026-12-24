@@ -6,8 +6,11 @@ import io.cryptoatlas.core.export.CbomWriter;
 import io.cryptoatlas.core.export.ReportWriter;
 import io.cryptoatlas.core.export.SarifWriter;
 import io.cryptoatlas.core.model.CodeContext;
+import io.cryptoatlas.core.model.Conflict;
 import io.cryptoatlas.core.model.Coverage;
+import io.cryptoatlas.core.model.EvidenceLevel;
 import io.cryptoatlas.core.model.Finding;
+import io.cryptoatlas.core.model.LibraryUse;
 import io.cryptoatlas.core.model.Resolution;
 import io.cryptoatlas.core.model.ScanResult;
 import picocli.CommandLine.Command;
@@ -17,6 +20,8 @@ import picocli.CommandLine.Option;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
@@ -66,16 +71,25 @@ final class ScanCommand implements Callable<Integer> {
         section(console, result, "@|bold,red Weak today|@", weak);
         section(console, result, "@|bold,yellow Breakable by a quantum computer|@", quantum);
         section(console, result, "@|bold,yellow Withdrawn by current standards|@", old);
-        section(console, result, "@|bold,magenta Algorithm not known from source|@", unknown);
+        section(console, result, "@|bold,magenta Algorithm not known|@", unknown);
         if (all) {
             section(console, result, "@|bold,green No known problem|@", rest);
         }
 
+        conflicts(console, result);
+        long classes = result.coverage().classesScanned();
         console.println(AUTO.string("@|bold " + result.findings().size() + " uses of cryptography|@ in "
-                + result.coverage().filesScanned() + " Java files, " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
+                + result.coverage().filesScanned() + " Java files" + (classes == 0 ? "" : " and " + classes + " compiled classes") + ", " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
         console.println("  weak today " + count(result, weak) + ", quantum-breakable " + count(result, quantum)
                 + ", withdrawn " + count(result, old) + ", not known " + count(result, unknown)
                 + ", no known problem " + count(result, rest));
+        console.println("  evidence: " + Arrays.stream(EvidenceLevel.values())
+                .map(l -> l.name().toLowerCase() + " " + count(result, f -> f.evidence() == l)).collect(Collectors.joining(", ")));
+        long asked = count(result, f -> f.seenRunning() != null);
+        if (asked > 0) {
+            console.println("  seen running " + count(result, f -> Boolean.TRUE.equals(f.seenRunning())) + ", not seen "
+                    + count(result, f -> Boolean.FALSE.equals(f.seenRunning())));
+        }
         if (hiddenTests > 0) {
             console.println("  " + hiddenTests + " more in test code only (--include-tests shows them)");
         }
@@ -97,6 +111,19 @@ final class ScanCommand implements Callable<Integer> {
         console.println();
     }
 
+    private static void conflicts(PrintWriter console, ScanResult result) {
+        if (result.conflicts().isEmpty()) {
+            return;
+        }
+        console.println(AUTO.string("@|bold,red Evidence that disagrees|@ (" + result.conflicts().size() + ")"));
+        for (Conflict c : result.conflicts()) {
+            console.println("  " + c.title());
+            console.println("    " + c.detail());
+            c.sides().forEach(e -> console.println("    " + e.level().name().toLowerCase() + ": " + e.detail() + "  " + e.location()));
+        }
+        console.println();
+    }
+
     private static long count(ScanResult result, Predicate<Finding> filter) {
         return result.findings().stream().filter(filter).count();
     }
@@ -106,8 +133,15 @@ final class ScanCommand implements Callable<Integer> {
             console.println("  could not read " + coverage.failedFiles().size() + " files, first: " + coverage.failedFiles().getFirst());
         }
         if (!coverage.reducedConfidence().isEmpty()) {
-            console.println("  " + coverage.reducedConfidence().size() + " files use libraries that were not available, so imports were used instead of types");
+            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file uses" : " files use") + " libraries that were not available, so imports were used instead of types");
         }
+        List<LibraryUse> libraries = coverage.libraries();
+        if (!libraries.isEmpty()) {
+            console.println("  libraries with cryptography: " + libraries.stream().sorted(Comparator.comparing(LibraryUse::reached).reversed())
+                    .limit(6).map(l -> l.library() + " (" + l.reached() + " of " + l.calls() + " calls reachable)").collect(Collectors.joining(", "))
+                    + (libraries.size() > 6 ? " and " + (libraries.size() - 6) + " more" : ""));
+        }
+        coverage.notes().forEach(n -> console.println("  note: " + n));
         if (!coverage.notScanned().isEmpty()) {
             console.println("  not read by this version: " + coverage.notScanned().entrySet().stream()
                     .map(e -> e.getValue() + " ." + e.getKey()).collect(Collectors.joining(", ")));

@@ -1,5 +1,6 @@
 package io.cryptoatlas.cli;
 
+import io.cryptoatlas.core.model.Evidence;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.core.model.Step;
 import picocli.CommandLine.Command;
@@ -34,6 +35,16 @@ final class ExplainCommand implements Callable<Integer> {
             System.out.println("  certainty   " + f.resolution() + (f.typeConfidence() ? "" : ", type taken from imports"));
             if (f.rawValue() != null) {
                 System.out.println("  written as  \"" + f.rawValue() + "\"");
+            }
+            if (f.reachable() != null) {
+                System.out.println("  reachable   " + (f.reachable() ? "yes, from the application's entry points" : "no path found from the application's entry points"));
+            }
+            if (f.seenRunning() != null) {
+                System.out.println("  running     " + (f.seenRunning() ? "seen in a recording" : "not seen in any recording, which does not prove it is unused"));
+            }
+            System.out.println("  evidence");
+            for (Evidence e : f.proof()) {
+                System.out.printf("    %-10s %s  (%s)%n", e.level().name().toLowerCase(), e.detail(), e.location());
             }
             for (Step step : f.trail()) {
                 System.out.println("  <- " + step.description() + "  " + step.location());

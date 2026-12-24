@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: signer}
+stringData:
+  signer.key: |
+    -----BEGIN EC PRIVATE KEY-----
+    MHcCAQEEILSYXhkySdg+Pc2dXj7UYBDeoLfr8qSQo+7ZETVa7DxZoAoGCCqGSM49
+    AwEHoUQDQgAE9suzHpRKzQyXPfIHozdOS2K8F5awz+1C5EKtaCwNJwIrS4h8lih2
+    Y3RO1+J96M+aHlNmIiftyzTiwV5w85WeiQ==
+    -----END EC PRIVATE KEY-----
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api}
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          command: ["java", "-Djdk.tls.server.protocols=TLSv1.2", "-jar", "api.jar"]
+        - name: proxy
+          args:
+            - --tls-min-version=VersionTLS13
+            - --tls-cipher-suites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: default-key}
+spec:
+  secretName: x
+  privateKey:
+    rotationPolicy: Always
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-ciphers: "AES256-SHA"
+    nginx.ingress.kubernetes.io/proxy-ssl-protocols: "TLSv1.3"

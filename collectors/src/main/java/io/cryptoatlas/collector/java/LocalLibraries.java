@@ -9,9 +9,12 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +72,43 @@ public final class LocalLibraries {
             jar(repository, id, managed.get(id)).ifPresent(jars::add);
         }
         return jars;
+    }
+
+    /**
+     * Adds the libraries that the given ones need, by reading the {@code .pom} file next to each jar. When a version is
+     * managed somewhere this method does not look, the newest local copy is used.
+     */
+    public static List<Path> withTransitive(List<Path> direct, Path repository) throws IOException {
+        Map<String, Path> all = new LinkedHashMap<>();
+        Deque<Path> queue = new ArrayDeque<>(direct);
+        while (!queue.isEmpty()) {
+            Path jar = queue.poll();
+            Path artifact = jar.toAbsolutePath().getParent() == null ? null : jar.toAbsolutePath().getParent().getParent();
+            if (artifact == null || all.putIfAbsent(artifact.toString(), jar) != null) {
+                continue;
+            }
+            Path pom = Path.of(jar.toString().replaceAll("\\.jar$", ".pom"));
+            Optional<Element> project = Files.exists(pom) ? parse(pom) : Optional.empty();
+            Optional<Element> dependencies = project.flatMap(p -> child(p, "dependencies"));
+            if (dependencies.isEmpty()) {
+                continue;
+            }
+            Map<String, String> properties = new HashMap<>();
+            child(project.get(), "version").or(() -> child(project.get(), "parent").flatMap(p -> child(p, "version")))
+                    .ifPresent(v -> properties.put("project.version", v.getTextContent().strip()));
+            child(project.get(), "groupId").or(() -> child(project.get(), "parent").flatMap(p -> child(p, "groupId")))
+                    .ifPresent(v -> properties.put("project.groupId", v.getTextContent().strip()));
+            child(project.get(), "properties").ifPresent(p ->
+                    children(p).forEach(e -> properties.put(e.getTagName(), e.getTextContent().strip())));
+            for (Element d : children(dependencies.get())) {
+                String scope = text(d, "scope", properties);
+                if (!text(d, "optional", properties).equals("true") && !Set.of("test", "provided", "system").contains(scope)) {
+                    jar(repository, text(d, "groupId", properties) + ":" + text(d, "artifactId", properties), text(d, "version", properties))
+                            .ifPresent(queue::add);
+                }
+            }
+        }
+        return List.copyOf(all.values());
     }
 
     private static Optional<Path> jar(Path repository, String id, String version) throws IOException {

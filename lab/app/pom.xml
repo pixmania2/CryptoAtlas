@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.fernway</groupId><artifactId>fernway-lab</artifactId><version>1.0</version></parent>
+  <artifactId>app</artifactId>
+  <dependencies>
+    <dependency><groupId>com.fernway</groupId><artifactId>crypto-kit</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>gateway</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>identity</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>ledger</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>settlement</artifactId><version>1.0</version></dependency>
+    <dependency><groupId>com.fernway</groupId><artifactId>notifications</artifactId><version>1.0</version></dependency>
+  </dependencies>
+
+  <!-- Makes "java -jar lab/app/target/app-1.0.jar" work. -->
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>com.fernway.app.Fernway</mainClass>
+              <addClasspath>true</addClasspath>
+              <classpathPrefix>lib/</classpathPrefix>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

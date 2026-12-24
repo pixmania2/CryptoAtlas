@@ -1,0 +1,33 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pay
+spec:
+  secretName: pay-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pay
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.2 TLSv1.3"
+spec:
+  tls:
+    - secretName: pay-tls
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay
+spec:
+  template:
+    spec:
+      containers:
+        - name: pay
+          image: fernway/app:1.0
+          env:
+            - name: FERNWAY_DIGEST
+              value: SHA-256

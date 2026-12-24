@@ -10,10 +10,24 @@ import java.util.Map;
  * @param failedFiles       files that could not be parsed
  * @param reducedConfidence files where some library types were missing, so imports were used instead
  * @param notScanned        files this version does not read, counted by extension
+ * @param classesScanned    compiled classes read
+ * @param libraries         cryptography found inside each library
+ * @param notes             other blind spots, one sentence each
  */
 public record Coverage(
         int filesScanned,
         List<String> failedFiles,
         List<String> reducedConfidence,
-        Map<String, Integer> notScanned) {
+        Map<String, Integer> notScanned,
+        int classesScanned,
+        List<LibraryUse> libraries,
+        List<String> notes) {
+
+    public Coverage(int filesScanned, List<String> failedFiles, List<String> reducedConfidence, Map<String, Integer> notScanned) {
+        this(filesScanned, failedFiles, reducedConfidence, notScanned, 0, List.of(), List.of());
+    }
+
+    public Coverage with(int classes, List<LibraryUse> used, List<String> blindSpots) {
+        return new Coverage(filesScanned, failedFiles, reducedConfidence, notScanned, classes, used, blindSpots);
+    }
 }
