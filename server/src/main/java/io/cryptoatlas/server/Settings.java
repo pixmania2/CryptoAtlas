@@ -14,8 +14,9 @@ record Settings(Path home, Worker worker, @DefaultValue Team team, @DefaultValue
 
     /**
      * @param hosts names besides this computer's own under which a team reaches the server, such as {@code atlas.example.com}
+     * @param reset removes every account at the start, for a team whose only administrator has lost the password
      */
-    record Team(@DefaultValue Set<String> hosts) {
+    record Team(@DefaultValue Set<String> hosts, @DefaultValue("false") boolean reset) {
     }
 
     /**

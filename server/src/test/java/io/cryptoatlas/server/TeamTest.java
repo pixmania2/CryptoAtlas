@@ -33,6 +33,8 @@ class TeamTest {
     int port;
     @Autowired
     JdbcClient db;
+    @Autowired
+    Accounts accounts;
     Api api;
 
     @DynamicPropertySource
@@ -68,6 +70,15 @@ class TeamTest {
         assertTrue(api.get("/api/session").get("name").isNull());
         assertEquals(200, api.send("GET", "/", null).statusCode(), "the sign-in page itself is open");
         assertEquals(204, api.worker("/claim", null).statusCode(), "workers have their own token");
+    }
+
+    @Test
+    void aResetEndsEverySessionAndIsWrittenDown() throws Exception {
+        String ada = first();
+        accounts.reset();
+        assertFalse(api.get("/api/session").get("team").asBoolean());
+        assertEquals(401, api.send("GET", "/api/applications", null, "Cookie", ada, "Host", "atlas.example.com").statusCode());
+        assertEquals("all accounts removed", api.get("/api/audit").get(0).get("action").asString());
     }
 
     @Test

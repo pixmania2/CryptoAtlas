@@ -68,9 +68,19 @@ class Accounts {
     private final String nobody = encoder.encode("nobody");
     private final Map<String, Tries> tries = new HashMap<>();
 
-    Accounts(JdbcClient db, Audit audit) {
+    Accounts(JdbcClient db, Audit audit, Settings settings) {
         this.db = db;
         this.audit = audit;
+        if (settings.team().reset()) {
+            reset();
+        }
+    }
+
+    /** Whoever can restart the server can read its database too, so this opens nothing that was closed to them. */
+    void reset() {
+        if (db.sql("delete from account").update() > 0) {
+            audit.write("all accounts removed", "", "with atlas.team.reset at the start");
+        }
     }
 
     boolean any() {

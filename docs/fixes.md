@@ -53,6 +53,12 @@ A recipe also gives way to a plan when the place looks like one of these. It doe
 the old hash (`md5Hex`), when the code around it mentions a signature, a password or a key, or when the file mentions
 a protocol that demands the old hash. This errs on the side of asking you.
 
+## Changes drafted by AI
+
+Where no recipe fits, a language model of your choice can draft a change. It is off until you set it up. The draft goes
+through the same six steps, but it has no check of its own for step 4. It therefore ends as "not proven" at best and
+cannot become a branch. [ai.md](ai.md) says what is sent and what to expect.
+
 ## The sandbox
 
 The project's build is a program that somebody else may have written, so it runs in a Docker container:
