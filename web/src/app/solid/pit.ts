@@ -33,7 +33,9 @@ const LONGEST = 7000; // a heap comes to rest before this, or is stopped
 export class Pit extends Show<PitData> {
   private balls: Ball[] = [];
   private data: PitData = { counts: { WEAK: 0, QUANTUM: 0, WITHDRAWN: 0, UNKNOWN: 0, OK: 0 } };
-  private radius = 0.5;
+  private radius = 0;
+  /** The size to grow or shrink to. A sudden change would blow the heap apart. */
+  private radiusTo = 0.5;
   private wide = 8;
   private awake = 0;
   private behind = 0;
@@ -78,9 +80,10 @@ export class Pit extends Show<PitData> {
 
   /** The heap fills about the same part of the picture, however many there are. */
   private fit(): void {
-    this.wide = (HIGH * Math.max(0.6, this.camera.aspect)) / 2 - 0.4;
+    this.wide = HIGH * Math.max(0.6, this.camera.aspect) * 0.44 - 0.3;
     const n = Math.max(1, this.balls.filter((b) => !b.leaving).length);
-    this.radius = Math.min(1.15, Math.max(0.2, Math.cbrt((0.62 * 2 * this.wide * HIGH * DEEP) / (n * 7))));
+    this.radiusTo = Math.min(1.15, Math.max(0.2, Math.cbrt((0.62 * 2 * this.wide * HIGH * DEEP) / (n * 7))));
+    this.radius ||= this.radiusTo;
   }
 
   private stir(): void {
@@ -115,7 +118,7 @@ export class Pit extends Show<PitData> {
     this.balls = this.balls.filter((b) => !b.leaving || b.size > 0.02);
     if (this.data.busy && !this.calm) {
       this.awake = LONGEST;
-    } else if (fastest > 0 && fastest < 0.25 && this.balls.every((b) => b.size === 1)) {
+    } else if (fastest > 0 && fastest < 0.25 && Math.abs(this.radiusTo - this.radius) < 0.002 && this.balls.every((b) => b.size === 1)) {
       this.awake = Math.min(this.awake, 250);
     }
     this.draw();
@@ -125,7 +128,7 @@ export class Pit extends Show<PitData> {
   /** One step of motion. Returns the highest speed. */
   private move(step: number, circling: boolean): number {
     const dt = step / 1000;
-    const r = this.radius;
+    const r = (this.radius += (this.radiusTo - this.radius) * Math.min(1, dt * 4));
     const push = this.pushed();
     let fastest = 0;
     const here = this.balls.filter((b) => (b.wait = Math.max(0, b.wait - (this.calm ? step * 6 : step))) === 0);

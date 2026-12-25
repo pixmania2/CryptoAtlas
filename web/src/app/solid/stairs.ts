@@ -67,7 +67,7 @@ export class Stairs extends Show<StairsData> {
   }
 
   protected view(): Frame {
-    return { low: [-LONG / 2, 0, -DEEP / 2], high: [LONG / 2, HIGH + 1.4, DEEP / 2], around: 0.3, above: 0.42 };
+    return { low: [-LONG / 2, 0, -DEEP / 2], high: [LONG / 2 + 0.7, HIGH + 1.4, DEEP / 2], around: 0.3, above: 0.42 };
   }
 
   protected advance(step: number): boolean {
