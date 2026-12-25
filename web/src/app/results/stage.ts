@@ -1,13 +1,10 @@
 import {
-  BufferAttribute, BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh,
-  LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping,
-  NormalBlending, OctahedronGeometry, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Raycaster, Scene, ShaderMaterial, ShadowMaterial,
-  SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, NormalBlending, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Raycaster, Scene, ShaderMaterial, ShadowMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Verdict } from '../model';
 import { Plan } from '../risk/model';
+import { ease, halfCrystal, near, pageColors, solidGeometry, solidMaterial, studio, sunlight } from '../three/solids';
 import { VERDICTS } from '../words';
 import { Arrangement, Solid, View, along, arrange, onGlobe, onMap, radius, territories } from './arrange';
 
@@ -61,7 +58,7 @@ export class Stage {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(32, 1, 0.1, 2000);
   private readonly world = new Group();
-  private readonly sun = new DirectionalLight(0xffffff, 2.9);
+  private readonly sun = sunlight();
   private readonly floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.22 }));
   private readonly wall = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true, opacity: 0, side: DoubleSide, depthWrite: false }));
   private readonly lines = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ transparent: true }));
@@ -124,20 +121,8 @@ export class Stage {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.sparks.material.uniforms['ratio'].value = this.renderer.getPixelRatio();
-    this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
-    const light = new PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.scene.environmentIntensity = 0.62;
-    this.scene.environment = light.fromScene(room, 0.03).texture;
-    room.dispose();
-    light.dispose();
+    this.undo.push(studio(this.renderer, this.scene));
 
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 5;
-    this.sun.shadow.normalBias = 0.05;
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.land.receiveShadow = true;
@@ -145,7 +130,7 @@ export class Stage {
     this.wall.add(this.rim);
     this.sparks.frustumCulled = false;
     this.world.add(this.land, this.borders, this.lines, this.wall, this.sparks);
-    this.scene.add(this.world, this.floor, this.sun, this.sun.target, new HemisphereLight(0xffffff, 0x889090, 0.35));
+    this.scene.add(this.world, this.floor, this.sun, this.sun.target);
 
     this.listen(canvas, 'pointermove', (e) => this.moved(e as PointerEvent));
     this.listen(canvas, 'pointerdown', (e) => this.pressed(e as PointerEvent));
@@ -169,7 +154,6 @@ export class Stage {
       o.geometry.dispose();
       (o.material as Material).dispose();
     }
-    this.scene.environment?.dispose();
     this.sun.dispose();
     this.renderer.dispose();
   }
@@ -192,14 +176,15 @@ export class Stage {
   }
 
   /** Colours come from the page, so the picture follows its light and dark scheme. */
-  paint(color: (name: string) => string): void {
+  paint(): void {
+    const color = pageColors(this.canvas.parentElement!);
     const set = (m: Material, name: string) => (m as MeshStandardMaterial).color.set(new Color(color(name)));
     if (this.meshes) {
       for (const v of VERDICTS) {
-        set(this.meshes[v].material as Material, v.toLowerCase());
+        set(this.meshes[v].material as Material, `${v.toLowerCase()}-pop`);
       }
-      set(this.meshes.lower.material as Material, 'quantum');
-      set(this.meshes.done.material as Material, 'ok');
+      set(this.meshes.lower.material as Material, 'quantum-pop');
+      set(this.meshes.done.material as Material, 'ok-pop');
       set(this.meshes.core.material as Material, 'ink');
     }
     set(this.land.material, 'sunk');
@@ -291,22 +276,16 @@ export class Stage {
       this.world.add(m);
       return m;
     };
-    const solid = (roughness: number, flatShading = false) => new MeshPhysicalMaterial({ roughness, flatShading, clearcoat: 0.5, clearcoatRoughness: 0.25 });
-    const crystal = () => cut(new MeshPhysicalMaterial({ roughness: 0.16, metalness: 0.25, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.8, iridescenceIOR: 1.5, envMapIntensity: 1.7 }));
-    const half = (down: boolean) => {
-      const g = facets(new ConeGeometry(0.56, 0.58, 4)).translate(0, 0.29, 0).rotateY(0.3);
-      return down ? g.rotateX(Math.PI).rotateY(0.6) : g; // turned back, so that the two halves meet
-    };
-    const ball = () => (n > 500 ? new SphereGeometry(0.42, 16, 11) : new SphereGeometry(0.42, 28, 18));
+    const plain = (v: Verdict, many: number) => mesh(many, solidGeometry(v, n), solidMaterial(v));
     this.meshes = {
-      WEAK: mesh(counts.WEAK, new ConeGeometry(0.6, 0.98, 3).rotateY(Math.PI + 0.25), solid(0.32, true)),
-      QUANTUM: mesh(counts.QUANTUM, half(false), crystal()),
-      lower: mesh(counts.QUANTUM, half(true), crystal()),
+      WEAK: plain('WEAK', counts.WEAK),
+      QUANTUM: mesh(counts.QUANTUM, halfCrystal(false), solidMaterial('QUANTUM')),
+      lower: mesh(counts.QUANTUM, halfCrystal(true), solidMaterial('QUANTUM')),
       core: mesh(counts.QUANTUM, new OctahedronGeometry(0.15), new MeshBasicMaterial({ toneMapped: false })),
-      WITHDRAWN: mesh(counts.WITHDRAWN, new RoundedBoxGeometry(0.78, 0.78, 0.78, 3, 0.09), solid(0.4)),
-      UNKNOWN: mesh(counts.UNKNOWN, new TorusGeometry(0.33, 0.13, 14, 36), solid(0.45)),
-      OK: mesh(counts.OK, ball(), solid(0.28)),
-      done: mesh(replaceable, ball(), solid(0.28)),
+      WITHDRAWN: plain('WITHDRAWN', counts.WITHDRAWN),
+      UNKNOWN: plain('UNKNOWN', counts.UNKNOWN),
+      OK: plain('OK', counts.OK),
+      done: plain('OK', replaceable),
     };
 
     const spots = arrange(this.view, this.all, this.plan).spots;
@@ -677,50 +656,6 @@ export class Stage {
     // What is behind the globe cannot be pointed at.
     return best.i >= 0 && this.view === 'globe' && best.distance > this.camera.position.distanceTo(new Vector3(0, radius(this.all.length), 0)) ? -1 : best.i;
   }
-}
-
-function ease(t: number): number {
-  const x = Math.max(0, Math.min(1, t));
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-}
-
-function near(now: number, wanted: number, speed: number): number {
-  return Math.abs(wanted - now) < 0.004 ? wanted : now + (wanted - now) * speed;
-}
-
-/** Gives every corner of a facet its own number, from which the edges can be found when it is drawn. */
-function facets(g: BufferGeometry): BufferGeometry {
-  const flat = g.toNonIndexed();
-  const normal = flat.getAttribute('normal');
-  const corner = new Float32Array(normal.count * 3).fill(1);
-  for (let i = 0; i < normal.count; i++) {
-    if (Math.abs(normal.getY(i)) < 0.95) {
-      corner.set([0, 1, 2].map((k) => (i % 3 === k ? 1 : 0)), i * 3);
-    }
-  }
-  flat.setAttribute('corner', new BufferAttribute(corner, 3));
-  g.dispose();
-  return flat;
-}
-
-/** Bright edges and a deeper colour towards the points, as in a cut stone. */
-function cut(material: MeshPhysicalMaterial): MeshPhysicalMaterial {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 corner;\nvarying vec3 vCorner;\nvarying float vDepth;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCorner = corner;\nvDepth = abs(position.y) / 0.58;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCorner;\nvarying float vDepth;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(1.15, 0.5, vDepth);')
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        vec3 near = vCorner / max(fwidth(vCorner), vec3(1e-4));
-        float edge = 1.0 - smoothstep(0.4, 1.8, min(near.x, min(near.y, near.z)));
-        totalEmissiveRadiance += (diffuse * 0.5 + 0.35) * edge;`,
-      );
-  };
-  return material;
 }
 
 function sparkMaterial(): ShaderMaterial {

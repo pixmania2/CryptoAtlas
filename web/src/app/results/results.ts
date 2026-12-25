@@ -625,12 +625,7 @@ export class ResultsPage {
   }
 
   private paint(): void {
-    const probe = this.host.appendChild(document.createElement('i'));
-    this.stage()?.paint((name) => {
-      probe.style.color = `var(--${name})`;
-      return getComputedStyle(probe).color;
-    });
-    probe.remove();
+    this.stage()?.paint();
   }
 
   /** Puts the labels where their solids are, and hides the lesser of two that overlap. */

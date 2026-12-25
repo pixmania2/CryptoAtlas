@@ -41,27 +41,28 @@ import { AtlasState } from './state';
       flex-direction: column;
       gap: 2px;
       padding: 24px 12px;
-      border-right: 1px solid var(--line);
+      background: var(--frame);
     }
     nav a {
       padding: 7px 12px;
       border-radius: var(--radius);
-      color: var(--quiet);
+      color: color-mix(in srgb, var(--on-frame) 78%, var(--frame));
       font-weight: 500;
       text-decoration: none;
     }
     nav a:hover {
-      color: var(--ink);
+      color: var(--on-frame);
     }
     nav a.here {
-      background: var(--sunk);
-      color: var(--ink);
+      background: var(--spot);
+      color: var(--on-spot);
+      font-weight: 600;
     }
     nav a.brand {
       margin-bottom: 18px;
-      color: var(--ink);
-      font-size: 17px;
-      font-weight: 600;
+      color: var(--on-frame);
+      font: 800 20px/1.3 var(--display);
+      letter-spacing: -0.02em;
     }
     main {
       min-width: 0;
@@ -77,8 +78,11 @@ import { AtlasState } from './state';
       top: -60px;
       z-index: 10;
       padding: 8px 12px;
-      background: var(--ink);
-      color: var(--surface);
+      background: var(--spot);
+      color: var(--on-spot);
+    }
+    nav a:focus-visible {
+      outline-color: var(--spot);
     }
     nav a.skip:focus {
       top: 8px;
@@ -91,8 +95,6 @@ import { AtlasState } from './state';
         flex-direction: row;
         padding: 8px;
         overflow-x: auto;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
       }
       nav a.brand {
         margin: 0;
