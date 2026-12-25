@@ -52,7 +52,24 @@ and colours are those of the verdicts everywhere else in the app. Every view has
 - The plan is the one that the planner starts with, for 20 days of work a month.
 - Without WebGL the page keeps its text, numbers and links. With reduced motion set in the system, nothing moves by
   itself and views change at once.
-- three.js draws it. It is loaded only by this page, and comes from the server itself like everything else.
+- three.js draws it. It is loaded only by pages with a 3D picture, and comes from the server itself like everything else.
+
+## The pictures on the other pages
+
+Each page opens with a coloured area that holds its most important statement and a picture of the same numbers. The
+pictures are in `web/src/app/solid`, and `atlas-scene` puts one on a page.
+
+| Page | What the picture means |
+|---|---|
+| Applications, Inventory | A heap with one solid for each finding, or for several when there are more than 160. In the inventory it holds what the filters let through. While a scan runs, the heap circles |
+| Finding | A stack with one plate for each kind of evidence. An outline stands where there is none |
+| Exposure | A hundred crystals. As many are open as the highest chance on the page has percent |
+| Planner | One stair for each step, as wide as its work and as high as the risk that is left |
+| Fix lab | The six steps of a test as gates. What passed all six is a sphere |
+| Coverage | One tile for each file, or for several in a large project. This one is drawn without 3D |
+
+A picture never says anything that the page does not also say in words. Screen readers skip it, it stands still with
+reduced motion, and without WebGL it is left out.
 
 ## Scores and plans
 

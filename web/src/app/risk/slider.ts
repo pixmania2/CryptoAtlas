@@ -48,8 +48,8 @@ export function across(year: number): number {
       font-weight: 500;
     }
     output {
-      font-size: 24px;
-      font-weight: 600;
+      font: 800 44px/1 var(--display);
+      letter-spacing: -0.03em;
     }
     .track {
       margin-left: var(--names, 0);
@@ -57,49 +57,58 @@ export function across(year: number): number {
     svg {
       display: block;
       width: 100%;
-      height: 44px;
+      height: 58px;
     }
     .area {
-      fill: var(--sunk);
+      fill: var(--field-3);
     }
     .line {
       fill: none;
-      stroke: var(--edge);
-      stroke-width: 2;
+      stroke: var(--ink);
+      stroke-width: 2.5;
     }
     /* The middle of the thumb, and not its edge, has to stand on the year. */
     input {
       display: block;
-      width: calc((100% * 34 / 35) + 18px - (100% / 35));
-      margin: 0 0 0 calc(100% / 35 - 9px);
-      height: 24px;
+      width: calc((100% * 34 / 35) + 28px - (100% / 35));
+      margin: 0 0 0 calc(100% / 35 - 14px);
+      height: 32px;
       appearance: none;
       background: none;
       cursor: grab;
     }
     input::-webkit-slider-runnable-track {
-      height: 2px;
-      background: var(--edge);
+      height: 4px;
+      border-radius: 2px;
+      background: var(--ink);
     }
     input::-moz-range-track {
-      height: 2px;
-      background: var(--edge);
+      height: 4px;
+      border-radius: 2px;
+      background: var(--ink);
     }
     input::-webkit-slider-thumb {
       appearance: none;
-      width: 18px;
-      height: 18px;
-      margin-top: -8px;
-      border: 0;
+      width: 28px;
+      height: 28px;
+      margin-top: -12px;
+      border: 4px solid var(--on-spot);
       border-radius: 50%;
-      background: var(--ink);
+      background: var(--spot);
+      box-shadow: 0 0 0 1px var(--spot);
+      transition: scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
     }
     input::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border: 0;
+      box-sizing: border-box;
+      width: 28px;
+      height: 28px;
+      border: 4px solid var(--on-spot);
       border-radius: 50%;
-      background: var(--ink);
+      background: var(--spot);
+      box-shadow: 0 0 0 1px var(--spot);
+    }
+    input:active::-webkit-slider-thumb {
+      scale: 1.2;
     }
     .choices {
       display: flex;
@@ -111,8 +120,9 @@ export function across(year: number): number {
       margin-left: 8px;
     }
     button[aria-pressed='true'] {
-      border-color: var(--ink);
-      background: var(--sunk);
+      border-color: var(--on-spot);
+      background: var(--spot);
+      color: var(--on-spot);
     }
   `,
 })
