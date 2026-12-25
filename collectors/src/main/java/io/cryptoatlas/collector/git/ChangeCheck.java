@@ -71,7 +71,11 @@ public record ChangeCheck(Revision from, Revision to, Gate gate, Policy policy, 
             ScanResult first = scans.scan(from, before);
             ScanResult second = to == null ? scans.scanFolder(before) : scans.scan(to, before);
             List<Use> now = Use.of(second);
-            Gate gate = Gate.check(Comparison.between(Use.of(first), now, project.renames(from, to)), now, policy, today);
+            Comparison comparison = Comparison.between(Use.of(first), now, project.renames(from, to));
+            if (to != null) {
+                comparison = project.carriedOver(comparison, from, to);
+            }
+            Gate gate = Gate.check(comparison, now, policy, today);
             TreeSet<String> unread = new TreeSet<>(second.coverage().failedFiles());
             unread.removeAll(first.coverage().failedFiles());
             if (!unread.isEmpty()) {

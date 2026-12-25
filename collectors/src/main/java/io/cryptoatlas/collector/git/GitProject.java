@@ -1,6 +1,8 @@
 package io.cryptoatlas.collector.git;
 
+import io.cryptoatlas.core.drift.Comparison;
 import io.cryptoatlas.core.drift.Revision;
+import io.cryptoatlas.core.drift.Use;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -126,6 +128,10 @@ public record GitProject(Path repository, String prefix) {
      * that moved within the file, do not count. Line 0 stands for the whole file, such as a key store.
      */
     public Map<Integer, Revision> authors(Revision at, String file, Collection<Integer> lines) throws IOException, InterruptedException {
+        return authors(at, file, lines, List.of("-M"));
+    }
+
+    private Map<Integer, Revision> authors(Revision at, String file, Collection<Integer> lines, List<String> moves) throws IOException, InterruptedException {
         Map<Integer, Revision> authors = new HashMap<>();
         if (lines.contains(0)) {
             String last = Git.run(repository, "log", "-1", FORMAT, at.hash(), "--", path(file)).output().strip();
@@ -133,9 +139,11 @@ public record GitProject(Path repository, String prefix) {
                 authors.put(0, revision(last, Map.of()));
             }
         }
-        List<String> command = new ArrayList<>(List.of("blame", "-w", "-M", "--porcelain"));
+        List<String> command = new ArrayList<>(List.of("blame", "-w", "--porcelain"));
+        command.addAll(moves);
+        int options = command.size();
         lines.stream().distinct().filter(l -> l > 0).forEach(l -> command.addAll(List.of("-L", l + "," + l)));
-        if (command.size() == 4) {
+        if (command.size() == options) {
             return authors;
         }
         command.addAll(List.of(at.hash(), "--", path(file)));
@@ -163,6 +171,26 @@ public record GitProject(Path repository, String prefix) {
         }
         hashes.forEach((line, h) -> authors.put(line, new Revision(h, times.get(h), null, subjects.getOrDefault(h, ""))));
         return authors;
+    }
+
+    /**
+     * Finds uses that look new but whose line was carried over from another file. The use has to be gone from its old
+     * place, because a copy is new, and Git has to trace the line to a commit from before the change.
+     */
+    Comparison carriedOver(Comparison c, Revision from, Revision to) throws IOException, InterruptedException {
+        List<Use> gone = new ArrayList<>(c.removed());
+        List<Comparison.Move> found = new ArrayList<>();
+        for (Use use : c.added()) {
+            Optional<Use> old = gone.stream().filter(u -> u.algorithm().equals(use.algorithm()) && u.api().equals(use.api())).findFirst();
+            if (old.isPresent() && use.line() > 0) {
+                Revision by = authors(to, use.path(), List.of(use.line()), List.of("-C20", "-C")).get(use.line());
+                if (by != null && Git.run(repository, "merge-base", "--is-ancestor", by.hash(), from.hash()).ok()) {
+                    gone.remove(old.get());
+                    found.add(new Comparison.Move(old.get(), use));
+                }
+            }
+        }
+        return c.withMoves(found);
     }
 
     /** Whether a commit came after {@code old} on the way to {@code end}. */

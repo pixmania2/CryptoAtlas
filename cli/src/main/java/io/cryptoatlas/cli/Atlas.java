@@ -10,6 +10,10 @@ import picocli.CommandLine.Command;
 public final class Atlas {
 
     public static void main(String[] args) {
-        System.exit(new CommandLine(new Atlas()).setCaseInsensitiveEnumValuesAllowed(true).execute(args));
+        System.exit(commandLine().execute(args));
+    }
+
+    static CommandLine commandLine() {
+        return new CommandLine(new Atlas()).setCaseInsensitiveEnumValuesAllowed(true);
     }
 }

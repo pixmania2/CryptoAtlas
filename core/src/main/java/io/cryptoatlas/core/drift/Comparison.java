@@ -43,6 +43,19 @@ public record Comparison(List<Use> added, List<Use> removed, List<Move> moved, i
         return new Comparison(List.copyOf(now), List.copyOf(old), List.copyOf(moved), same);
     }
 
+    /** The same comparison, after somebody found out that these uses are not new but came from another place. */
+    public Comparison withMoves(List<Move> found) {
+        List<Use> stillAdded = new ArrayList<>(added);
+        List<Use> stillRemoved = new ArrayList<>(removed);
+        List<Move> all = new ArrayList<>(moved);
+        for (Move m : found) {
+            stillAdded.remove(m.to());
+            stillRemoved.remove(m.from());
+            all.add(m);
+        }
+        return new Comparison(List.copyOf(stillAdded), List.copyOf(stillRemoved), List.copyOf(all), same);
+    }
+
     /** Takes out of both sets what has the same key. Each use is matched at most once, so a copy of old code is new. */
     private static List<Move> pair(Set<Use> old, Set<Use> now, Function<Use, String> oldKey, Function<Use, String> newKey) {
         Map<String, Deque<Use>> waiting = new HashMap<>();

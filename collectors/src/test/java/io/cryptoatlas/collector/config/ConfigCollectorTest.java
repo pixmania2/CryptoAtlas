@@ -149,16 +149,22 @@ class ConfigCollectorTest {
 
     @Test
     void readsTheKeyInsideAnSshCertificate() throws Exception {
+        assertEquals(List.of("EC-P-384"), sshKey("ecdsa-sha2-nistp384-cert-v01@openssh.com", "a random value", "nistp384", "the point"));
+        assertEquals(List.of("RSA-1024"), sshKey("ssh-rsa-cert-v01@openssh.com", "a random value", "exponent", "\0" + "\u00ff".repeat(128)));
+        assertEquals(List.of("DSA-1024"), sshKey("ssh-dss-cert-v01@openssh.com", "a random value", "\0" + "\u00ff".repeat(128)));
+        assertEquals(List.of("EdDSA-Ed448"), sshKey("ssh-ed448", "the point"));
+        assertEquals(List.of(), sshKey("ssh-something-new", "the point"));
+    }
+
+    private List<String> sshKey(String... fields) throws Exception {
         java.io.ByteArrayOutputStream blob = new java.io.ByteArrayOutputStream();
         java.io.DataOutputStream out = new java.io.DataOutputStream(blob);
-        for (String field : List.of("ecdsa-sha2-nistp384-cert-v01@openssh.com", "a random value", "nistp384", "the point")) {
+        for (String field : fields) {
             out.writeInt(field.length());
             out.writeBytes(field);
         }
-        Files.writeString(folder.resolve("host-cert.pub"), "ecdsa-sha2-nistp384-cert-v01@openssh.com "
-                + java.util.Base64.getEncoder().encodeToString(blob.toByteArray()) + " host");
-
-        assertEquals(List.of("EC-P-384"), names());
+        Files.writeString(folder.resolve("host-cert.pub"), fields[0] + " " + java.util.Base64.getEncoder().encodeToString(blob.toByteArray()) + " host");
+        return names();
     }
 
     @Test

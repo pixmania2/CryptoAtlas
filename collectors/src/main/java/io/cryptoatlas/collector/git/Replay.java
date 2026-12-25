@@ -82,6 +82,9 @@ public final class Replay {
                 List<Use> uses = Use.of(scans.scan(at, estate));
                 Map<String, String> renamed = last == null ? Map.of() : project.renames(last, at);
                 Comparison c = Comparison.between(before, uses, renamed);
+                if (last != null) {
+                    c = project.carriedOver(c, last, at);
+                }
                 Point point = new Point(at, uses, arrivals(c.added(), last, at), c.removed(), c.moved().size(), renamed);
                 if (!listener.arrived(point, i + 1, revisions.size())) {
                     return;

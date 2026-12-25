@@ -281,9 +281,32 @@ test('plans the work, answers what-if questions and compares plans', async () =>
   await expect(page.getByRole('row', { name: /^Small team/ })).toHaveCount(0);
 });
 
+test('replays the past and compares any two moments', async () => {
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'Uses of cryptography over time' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Scan \d+, / })).toHaveCount(1);
+  await page.getByLabel('Look at').selectOption('COMMITS');
+  await page.getByRole('button', { name: 'Replay the past' }).click();
+  await expect(page.getByRole('button', { name: 'Replay again' })).toBeVisible({ timeout: 100_000 });
+  const columns = page.locator('atlas-timeline button');
+  expect(await columns.count()).toBeGreaterThan(1);
+  await expect(page.getByText(/^\d+ came, \d+ went/)).toBeVisible();
+  await accessible();
+
+  await columns.first().click();
+  await expect(columns.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('');
+  await expect(page.getByText(/, commit [0-9a-f]{10}: /).first()).toBeVisible();
+  await expect(page.getByText('The gate stops it').first()).toBeVisible();
+  await page.getByText('Show the numbers as a table').click();
+  await expect(page.getByRole('region', { name: 'Numbers for each moment' }).getByRole('row')).toHaveCount((await columns.count()) + 1);
+  await accessible();
+  await page.goBack();
+});
+
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', '/activity', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes'), page.url().replace('planner', 'coverage'), page.url().replace('planner', 'inventory')]) {
+  for (const path of ['/', '/map', '/activity', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes'), page.url().replace('planner', 'coverage'), page.url().replace('planner', 'history'), page.url().replace('planner', 'inventory')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
     if (path.includes('applications') && !/(results|inventory)$/.test(path)) {

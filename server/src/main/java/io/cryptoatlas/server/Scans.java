@@ -2,6 +2,7 @@ package io.cryptoatlas.server;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.cryptoatlas.core.algorithm.Verdict;
+import io.cryptoatlas.core.drift.Use;
 import io.cryptoatlas.core.map.CryptoMap;
 import io.cryptoatlas.core.map.MapBuilder;
 import io.cryptoatlas.core.model.CodeContext;
@@ -69,13 +70,15 @@ class Scans {
     private final JsonMapper json;
     private final Applications applications;
     private final Audit audit;
+    private final Rules rules;
 
-    Scans(JdbcClient db, JdbcTemplate batches, JsonMapper json, Applications applications, Audit audit) {
+    Scans(JdbcClient db, JdbcTemplate batches, JsonMapper json, Applications applications, Audit audit, Rules rules) {
         this.db = db;
         this.batches = batches;
         this.json = json;
         this.applications = applications;
         this.audit = audit;
+        this.rules = rules;
     }
 
     // ---------------------------------------------------------------- asking for scans
@@ -164,6 +167,7 @@ class Scans {
                 .params(result.toolVersion(), json.writeValueAsString(counts), json.writeValueAsString(result.coverage()),
                         json.writeValueAsString(result.conflicts()), id).update();
         audit.write("scan finished", applications.get(application.get()).name(), "scan " + id + ", " + counts.findings + " uses of cryptography");
+        rules.note(applications.get(application.get()));
     }
 
     private static Counts count(ScanResult result) {
@@ -227,6 +231,19 @@ class Scans {
     List<Scan> of(long applicationId) {
         return db.sql("select " + COLUMNS + " from scan where application_id = ? order by id desc limit 50").param(applicationId)
                 .query(this::scan).list();
+    }
+
+    /** The newest finished scans, oldest first. */
+    List<Scan> finished(long applicationId) {
+        return db.sql("select " + COLUMNS + " from scan where application_id = ? and status = 'DONE' order by id desc limit 60").param(applicationId)
+                .query(this::scan).list().reversed();
+    }
+
+    /** What a finished scan found in code that is not a test. */
+    List<Use> uses(long id) {
+        return db.sql("select id, algorithm, verdict, api, path, line, symbol from finding where scan_id = ? and context = 'PRODUCTION' order by position").param(id)
+                .query((row, n) -> new Use(row.getString(1), row.getString(2), Verdict.valueOf(row.getString(3)), row.getString(4), row.getString(5),
+                        row.getInt(6), row.getString(7))).list();
     }
 
     /** The newest finished scan of each application, or of one of them. */

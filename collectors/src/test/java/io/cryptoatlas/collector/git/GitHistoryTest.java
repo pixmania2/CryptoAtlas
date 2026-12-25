@@ -112,6 +112,28 @@ class GitHistoryTest {
     }
 
     @Test
+    void codeThatIsCarriedOverToAnotherClassIsNotNewButACopyIs() throws Exception {
+        String carried = """
+                    byte[] fingerprintOfTheWholeFile(byte[] content) throws Exception {
+                        MessageDigest digestOfTheContent = MessageDigest.getInstance("MD5");
+                        return digestOfTheContent.digest(content);
+                    }
+                """;
+        write("Large.java", "import java.security.*;\nclass Large {\n    int one;\n    int two;\n    int three;\n    int four;\n" + carried + "}\n");
+        commit("A large class");
+        git("checkout", "-q", "-b", "change");
+        write("Small.java", "import java.security.*;\nclass Small {\n" + carried.replace("fingerprintOfTheWholeFile", "fingerprint") + "}\n");
+        write("Large.java", "import java.security.*;\nclass Large {\n    int one;\n    int two;\n    int three;\n    int four;\n" + carried + "}\n");
+        commit("Copy a method");
+        assertFalse(check("main").gate().passes());
+        write("Large.java", "import java.security.*;\nclass Large {\n    int one;\n    int two;\n    int three;\n    int four;\n}\n");
+        commit("Remove the original");
+        ChangeCheck check = check("main");
+        assertEquals(1, check.gate().comparison().moved().size(), check.gate().toString());
+        assertTrue(check.gate().passes());
+    }
+
+    @Test
     void aChangeCannotLoosenItsOwnRules() throws Exception {
         git("checkout", "-q", "-b", "change");
         write("Keys.java", type("Keys", RSA));

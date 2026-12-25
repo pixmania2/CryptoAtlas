@@ -5,7 +5,7 @@
 | Program | What it does |
 |---|---|
 | Server (`server`) | Serves the web app and its API, and keeps the queue of scans |
-| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops. One more worker does nothing but test [fixes](fixes.md), so a long build never holds up a scan |
+| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops. One more worker tests [fixes](fixes.md) and replays the [history](drift.md), so a long job never holds up a scan |
 | PostgreSQL | Holds everything. The server unpacks and starts its own copy, on a random port that only this computer can reach |
 
 Scans run in a program of their own because they read files that nobody has checked. If one runs out of memory or
@@ -15,7 +15,8 @@ the queue once, and fails with an explanation if that happens again. Cancelling 
 ## What is stored
 
 A finished scan is never changed. Scanning again adds a new one next to it. Its findings, evidence and map are written
-together with its result in one step, so a scan is either completely there or not there. The list of activities can
+together with its result in one step, so a scan is either completely there or not there. A replay of the past is kept
+the same way. The list of activities can
 only grow. Removing an application removes its scans, but not the record that it was there.
 
 The database lives in `.crypto-atlas` in your home folder, together with its password and its logs. Copy the folder
@@ -66,6 +67,7 @@ pictures are in `web/src/app/solid`, and `atlas-scene` puts one on a page.
 | Exposure | A hundred crystals. As many are open as the highest chance on the page has percent |
 | Planner | One stair for each step, as wide as its work and as high as the risk that is left |
 | Fix lab | The six steps of a test as gates. What passed all six is a sphere |
+| History | The heap of the later of the two moments that are compared |
 | Coverage | One tile for each file, or for several in a large project. This one is drawn without 3D |
 
 A picture never says anything that the page does not also say in words. Screen readers skip it, it stands still with
