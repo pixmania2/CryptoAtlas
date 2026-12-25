@@ -27,7 +27,10 @@ const NARROW = 900;
       <p class="problem" role="alert">{{ problem() }}</p>
     }
     @if (app()?.latest?.counts; as counts) {
-      <div class="stage" [class.off]="flat()" aria-hidden="true">
+      <div class="stage" [class.off]="flat()" aria-hidden="true" [style.background]="field(before())">
+        @for (v of [view()]; track v) {
+          <div class="flood" [style.background]="field(v)"></div>
+        }
         <canvas #canvas></canvas>
         @for (l of labels(); track $index) {
           <span class="tag" #tag>
@@ -104,7 +107,7 @@ const NARROW = 900;
         <section #chapter data-view="time" aria-labelledby="r-time">
           <div class="text wide">
             <h2 id="r-time">{{ timeTitle() }}</h2>
-            <p>Each pile stands on the year until which it matters. Move Q-Day, and what still matters behind it breaks open.</p>
+            <p>Each pile stands on the year until which it matters. Move <span class="whole">Q-Day</span>, and what still matters behind it breaks open.</p>
             @if (settings(); as s) {
               <atlas-q-day [(year)]="qDay" [settings]="s" [chances]="exposure()?.chances ?? []" />
             }
@@ -145,7 +148,10 @@ const NARROW = 900;
     :host {
       display: block;
       position: relative;
-      --column: 400px;
+      --column: 440px;
+      --line: color-mix(in srgb, var(--ink) 26%, transparent);
+      --edge: color-mix(in srgb, var(--ink) 62%, transparent);
+      --sunk: color-mix(in srgb, var(--ink) 12%, transparent);
     }
     .top {
       position: sticky;
@@ -165,12 +171,25 @@ const NARROW = 900;
       top: 0;
       height: var(--tall, 100vh);
       overflow: hidden;
-      background: radial-gradient(ellipse at 66% 48%, var(--surface), var(--ground) 62%);
     }
-    .stage.off {
+    .flood {
+      position: absolute;
+      inset: 0;
+      animation: flood 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+    }
+    @keyframes flood {
+      from {
+        clip-path: circle(0 at 68% 50%);
+      }
+      to {
+        clip-path: circle(85% at 68% 50%);
+      }
+    }
+    .stage.off > :not(.flood) {
       visibility: hidden;
     }
     canvas {
+      position: relative;
       display: block;
       width: 100%;
       height: 100%;
@@ -184,8 +203,8 @@ const NARROW = 900;
       position: absolute;
       top: 0;
       left: 0;
-      color: var(--quiet);
-      font-size: 13px;
+      color: var(--ink);
+      font-size: 14px;
       font-weight: 500;
       white-space: nowrap;
       pointer-events: none;
@@ -214,15 +233,15 @@ const NARROW = 900;
     nav {
       position: sticky;
       z-index: 3;
-      top: calc(var(--tall, 100vh) - 64px);
+      top: calc(var(--tall, 100vh) - 68px);
       display: flex;
       gap: 2px;
       width: fit-content;
-      height: 40px;
-      margin: -64px 32px 24px auto;
+      height: 44px;
+      margin: -68px 32px 24px auto;
       padding: 3px;
-      border: 1px solid var(--line);
-      border-radius: 9px;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
       background: var(--surface);
     }
     nav button {
@@ -264,15 +283,17 @@ const NARROW = 900;
       pointer-events: auto;
     }
     h2 {
-      font-size: 30px;
-      line-height: 1.15;
-      letter-spacing: -0.01em;
+      font: 800 44px/1.02 var(--display);
+      letter-spacing: -0.03em;
+    }
+    .whole {
+      white-space: nowrap;
     }
     .big {
       display: block;
-      font-size: 104px;
-      line-height: 1;
-      letter-spacing: -0.04em;
+      font-size: clamp(120px, 24vh, 208px);
+      line-height: 0.86;
+      letter-spacing: -0.06em;
     }
     ul,
     ol {
@@ -327,11 +348,11 @@ const NARROW = 900;
         width: 100%;
         gap: 10px;
         padding: 16px;
-        background: var(--ground);
+        background: var(--surface);
         font-size: 14px;
       }
       h2 {
-        font-size: 22px;
+        font-size: 26px;
       }
       .big {
         display: inline;
@@ -339,8 +360,8 @@ const NARROW = 900;
         letter-spacing: inherit;
       }
       nav {
-        top: calc(var(--tall, 100vh) - 52px);
-        margin: -52px auto 12px;
+        top: calc(var(--tall, 100vh) - 56px);
+        margin: -56px auto 12px;
       }
       nav button {
         padding: 0 9px;
@@ -396,6 +417,9 @@ export class ResultsPage {
   protected readonly left = computed(() => (this.rows.hasValue() ? Math.max(0, (this.app()?.latest?.counts?.findings ?? 0) - this.all().length) : 0));
 
   protected readonly view = signal<View>('globe');
+  /** The view before this one, whose colour is still there while the next one floods in. */
+  protected readonly before = linkedSignal<View, View>({ source: this.view, computation: (now, previous) => previous?.source ?? now });
+  protected readonly field = (v: View) => `var(--field-${VIEWS.indexOf(v) + 1})`;
   protected readonly flat = signal(false);
   protected readonly width = signal(0);
   protected readonly hovered = signal<{ solid: Solid; at: Point } | null>(null);
@@ -546,6 +570,7 @@ export class ResultsPage {
       const stage = this.stage();
       untracked(() => {
         stage?.go(view);
+        this.resize();
         cancelAnimationFrame(this.playing);
         if (view === 'plan') {
           this.play(calm.matches);
@@ -579,7 +604,7 @@ export class ResultsPage {
   }
 
   protected months(years: number): string {
-    return count(Math.max(1, Math.round(years * 12)), 'month');
+    return count(Math.max(1, Math.round(years * 12)), 'month').replace(' ', '\u00a0');
   }
 
   /** Carries the plan out once, from today to its end. */
@@ -620,8 +645,13 @@ export class ResultsPage {
     const box = this.canvas()?.nativeElement.parentElement;
     if (box?.clientWidth) {
       const narrow = box.clientWidth <= NARROW;
-      this.stage()?.resize(box.clientWidth, box.clientHeight, narrow ? { left: 16, right: 16, top: 70, bottom: box.clientHeight * 0.52 } : { left: 460, right: 48, top: 84, bottom: 96 });
+      this.stage()?.resize(box.clientWidth, box.clientHeight, narrow ? { left: 16, right: 16, top: 70, bottom: Math.min(box.clientHeight * 0.68, this.textHeight() + 72) } : { left: 500, right: 48, top: 84, bottom: 96 });
     }
+  }
+
+  /** On a narrow screen the text lies over the lower part of the picture. */
+  private textHeight(): number {
+    return this.chapters().find((c) => c.nativeElement.dataset['view'] === this.view())?.nativeElement.firstElementChild?.clientHeight ?? 0;
   }
 
   private paint(): void {

@@ -37,6 +37,7 @@ const ANGLES: Record<View, [number, number]> = {
   plan: [-0.2, 0.6],
 };
 const TRAVEL = 1500; // milliseconds for a change of view
+const LANDING = 620; // while a solid wobbles after it has arrived
 const SPREAD = 550; // between the first solid that leaves and the last
 /** Points for each crystal that light and particles are drawn with. */
 const MOTES = 9;
@@ -92,6 +93,9 @@ export class Stage {
   private doneTo = new Float32Array(0);
   private began = -1e9;
   private together = false;
+  /** How far each solid is on its way, and how much it is squeezed while it lands. */
+  private travelled = new Float32Array(0);
+  private squeeze = new Float32Array(0);
   /** 0 for the globe, 1 for the map. */
   private flat = 0;
   private flatFrom = 0;
@@ -187,9 +191,10 @@ export class Stage {
       set(this.meshes.done.material as Material, 'ok-pop');
       set(this.meshes.core.material as Material, 'ink');
     }
-    set(this.land.material, 'sunk');
-    set(this.borders.material, 'edge');
-    set(this.lines.material, 'edge');
+    set(this.land.material, 'surface');
+    set(this.borders.material, 'ink');
+    set(this.lines.material, 'ink');
+    this.floor.material.color.set(new Color(color('on-spot')));
     set(this.wall.material, 'quantum');
     set(this.rim.material, 'quantum');
     this.sparks.material.uniforms['color'].value.set(new Color(color('quantum')));
@@ -205,6 +210,9 @@ export class Stage {
       this.build();
     }
     this.go(this.view);
+    if (!same) {
+      this.pose = this.poseFrom = { ...this.poseTo, distance: this.poseTo.distance * 1.5, around: this.poseTo.around - 0.5 };
+    }
   }
 
   /** Moves to a view, from wherever everything is at this moment. */
@@ -297,6 +305,8 @@ export class Stage {
     });
     this.from = this.now.slice();
     this.to = this.now.slice();
+    this.travelled = new Float32Array(n).fill(1);
+    this.squeeze = new Float32Array(n);
     this.open = new Float32Array(n);
     this.openTo = new Float32Array(n);
     this.done = new Float32Array(n);
@@ -439,6 +449,9 @@ export class Stage {
     const n = this.all.length;
     for (let i = 0; i < n; i++) {
       const t = this.together ? whole : ease((passed - this.order[i] * SPREAD) / TRAVEL);
+      const landing = (passed - (this.together ? this.order[i] * SPREAD * 0.4 : this.order[i] * SPREAD) - TRAVEL * 0.94) / LANDING;
+      this.travelled[i] = this.together ? 1 : t;
+      this.squeeze[i] = landing > 0 && landing < 1 ? 0.34 * Math.sin(landing * Math.PI * 3) * (1 - landing) ** 1.5 : 0;
       const lift = this.together || t === 1 ? 0 : Math.sin(Math.PI * t) * 1.6;
       for (let k = i * 7; k < i * 7 + 7; k++) {
         this.now[k] = this.from[k] + (this.to[k] - this.from[k]) * t;
@@ -456,7 +469,7 @@ export class Stage {
     }
     this.land.visible = this.borders.visible = this.landNow > 0.01;
     this.land.material.opacity = this.landNow;
-    this.borders.material.opacity = this.landNow * 0.55;
+    this.borders.material.opacity = this.landNow * 0.4;
     this.lines.material.opacity = whole * 0.6;
     this.floor.visible = this.view !== 'globe';
 
@@ -469,7 +482,7 @@ export class Stage {
     this.world.rotation.y = this.spin;
 
     const speed = this.calm ? 1 : 1 - Math.exp(-step / 130);
-    let busy = passed < TRAVEL + SPREAD;
+    let busy = passed < TRAVEL + SPREAD + LANDING;
     this.aim();
     for (let i = 0; i < n; i++) {
       this.open[i] = near(this.open[i], this.openTo[i], speed);
@@ -479,7 +492,7 @@ export class Stage {
     this.wallAt = near(this.wallAt, this.year, speed);
     this.turn = near(this.turn, this.turnTo, speed);
     busy ||= this.wallAt !== this.year || this.turn !== this.turnTo;
-    this.wall.material.opacity = whole * 0.12;
+    this.wall.material.opacity = whole * 0.2;
     this.rim.material.opacity = whole * 0.9;
     this.wall.visible = this.view === 'time';
     const { low, high } = this.arrangement;
@@ -539,11 +552,21 @@ export class Stage {
     const [stand, tilt] = [new Quaternion(), new Quaternion()];
     const Y = new Vector3(0, 1, 0);
     const X = new Vector3(1, 0, 0);
-    const put = (mesh: InstancedMesh, i: number, where: Vector3, how: Quaternion, scale: number) => mesh.setMatrixAt(i, matrix.compose(where, how, size.setScalar(Math.max(scale, 1e-4))));
+    const Z = new Vector3(0, 0, 1);
+    let squeeze = 0;
+    const put = (mesh: InstancedMesh, i: number, where: Vector3, how: Quaternion, scale: number) => {
+      const s = Math.max(scale, 1e-4);
+      mesh.setMatrixAt(i, matrix.compose(where, how, size.set(s * (1 + squeeze / 2), s * (1 - squeeze), s * (1 + squeeze / 2))));
+    };
     for (let i = 0; i < this.all.length; i++) {
       const k = i * 7;
       at.set(this.now[k], this.now[k + 1], this.now[k + 2]);
       stand.setFromUnitVectors(Y, up.set(this.now[k + 4], this.now[k + 5], this.now[k + 6]).normalize());
+      if (this.travelled[i] > 0 && this.travelled[i] < 1) {
+        stand.multiply(tilt.setFromAxisAngle(i % 2 ? X : Z, this.travelled[i] * 2 * Math.PI)); // one somersault on the way
+      }
+      squeeze = this.squeeze[i];
+      at.addScaledVector(up, -squeeze * 0.45); // its foot stays on the ground
       const whole = this.now[k + 3] * (i === this.hovered ? 1.3 : 1);
       const left = whole * (1 - this.done[i]);
       const v = this.all[i].verdict;
@@ -561,7 +584,7 @@ export class Stage {
         put(m[v], own, at, stand, left);
       }
       if (done >= 0) {
-        put(m.done, done, at, stand, whole * this.done[i]);
+        put(m.done, done, at, stand, whole * this.done[i] * (1 + 0.7 * Math.sin(Math.PI * this.done[i])));
       }
     }
     this.sparks.visible = this.open.some((o) => o > 0);

@@ -37,7 +37,7 @@ The web app places the nodes in lanes, so the same scan always gives the same pi
 ## The results in 3D
 
 Every finding outside of tests is one solid, and the solids move from one view to the next as you scroll. The shapes
-and colours are those of the verdicts everywhere else in the app.
+and colours are those of the verdicts everywhere else in the app. Every view has a ground colour of its own.
 
 | View | What the picture means |
 |---|---|

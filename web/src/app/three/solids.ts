@@ -39,7 +39,7 @@ export function solidMaterial(verdict: Verdict): MeshPhysicalMaterial {
   if (verdict === 'QUANTUM') {
     return cut(new MeshPhysicalMaterial({ roughness: 0.16, metalness: 0.2, flatShading: true, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.8, iridescenceIOR: 1.5, envMapIntensity: 1.7 }));
   }
-  return new MeshPhysicalMaterial({ roughness: { WEAK: 0.3, WITHDRAWN: 0.34, UNKNOWN: 0.3, OK: 0.22 }[verdict], flatShading: verdict === 'WEAK', clearcoat: 0.8, clearcoatRoughness: 0.15 });
+  return new MeshPhysicalMaterial({ roughness: { WEAK: 0.55, WITHDRAWN: 0.4, UNKNOWN: 0.3, OK: 0.22 }[verdict], flatShading: verdict === 'WEAK', clearcoat: verdict === 'WEAK' ? 0.2 : 0.8, clearcoatRoughness: 0.15 });
 }
 
 /** Sets up tone, shadows and the light from all around. Add a sun of your own. Returns what undoes it. */
@@ -50,7 +50,7 @@ export function studio(renderer: WebGLRenderer, scene: Scene): () => void {
   const light = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const environment = light.fromScene(room, 0.03).texture;
-  scene.environmentIntensity = 0.62;
+  scene.environmentIntensity = 0.48;
   scene.environment = environment;
   room.dispose();
   light.dispose();
@@ -60,7 +60,7 @@ export function studio(renderer: WebGLRenderer, scene: Scene): () => void {
 
 /** The one light that casts shadows. Fit its shadow camera to the picture. */
 export function sunlight(): DirectionalLight {
-  const sun = new DirectionalLight(0xffffff, 2.9);
+  const sun = new DirectionalLight(0xffffff, 2.1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 5;
@@ -113,7 +113,7 @@ function cut(material: MeshPhysicalMaterial): MeshPhysicalMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCorner = corner;\nvDepth = abs(position.y) / 0.58;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCorner;\nvarying float vDepth;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(1.15, 0.5, vDepth);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(1.2, 0.62, vDepth);')
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
