@@ -45,8 +45,13 @@ class SourceViewer {
         }
     }
 
+    /** Code of the project itself, in a file that by its name holds no settings or secrets. */
+    static boolean isCode(String path) {
+        return CODE.matcher(path).matches() && !SETTINGS.matcher(path).matches() && !path.contains("!/");
+    }
+
     private static List<String> lines(String folder, String path) {
-        if (!CODE.matcher(path).matches() || SETTINGS.matcher(path).matches() || path.contains("!/")) {
+        if (!isCode(path)) {
             return null;
         }
         try {

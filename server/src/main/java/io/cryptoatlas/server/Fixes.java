@@ -48,8 +48,12 @@ class Fixes {
     record Detail(Fix fix, FixReport report) {
     }
 
-    /** What can be done about one finding. A plan is given at once; a recipe has to be tried first. */
-    record Advice(String recipe, String title, WrittenPlan plan, Fix latest) {
+    /**
+     * What can be done about one finding. A plan is given at once; a recipe has to be tried first.
+     *
+     * @param draft whether a language model may be asked for a change
+     */
+    record Advice(String recipe, String title, WrittenPlan plan, Fix latest, boolean draft) {
     }
 
     record Place(String findingId, String algorithm, String verdict, String place, Fix latest) {
@@ -116,7 +120,8 @@ class Fixes {
         Finding f = finding(scanId, findingId);
         Fix latest = db.sql(SELECT + "where f.application_id = ? and f.finding_id = ? order by f.id desc limit 1")
                 .params(scans.get(scanId).applicationId(), findingId).query(this::fix).optional().orElse(null);
-        return FixLab.offer(f).map(o -> new Advice(o.recipe(), o.title(), o.recipe() == null ? FixLab.plan(f) : null, latest));
+        return FixLab.offer(f).map(o -> new Advice(o.recipe(), o.title(), o.recipe() == null ? FixLab.plan(f) : null, latest,
+                SourceViewer.isCode(f.location().path()) && mayDraft(scans.get(scanId).applicationId(), f)));
     }
 
     Finding finding(long scanId, String findingId) {

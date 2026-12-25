@@ -58,6 +58,8 @@ export interface Advice {
   title: string;
   plan: WrittenPlan | null;
   latest: Fix | null;
+  /** Whether a language model may be asked for a change. */
+  draft: boolean;
 }
 
 export interface Fixable {
