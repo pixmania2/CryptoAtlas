@@ -66,6 +66,56 @@ test('scans it and shows the result without a reload', async () => {
   await accessible();
 });
 
+test('tells the result in five views', async () => {
+  await page.getByRole('article', { name: NAME }).getByRole('link', { name: 'See the results' }).click();
+  await expect(page.getByRole('heading', { name: /^\d+ uses of cryptography in/ })).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+  const views = page.getByRole('navigation', { name: 'Views of the result' });
+  await accessible();
+
+  await views.getByRole('button', { name: 'Where' }).click();
+  await expect(page.locator('.tag', { hasText: 'gateway' })).toBeVisible();
+  await views.getByRole('button', { name: 'What' }).click();
+  await expect(page.locator('.tag', { hasText: 'weak today' })).toBeVisible();
+
+  await views.getByRole('button', { name: 'Q-Day' }).click();
+  const title = page.getByRole('heading', { name: /still matter after/ });
+  const open = async () => Number((await title.textContent())!.match(/\d+/)![0]);
+  await page.getByLabel(/^Q-Day, the year/).fill('2028');
+  await expect(title).toContainText('after 2028');
+  const early = await open();
+  await page.getByLabel(/^Q-Day, the year/).fill('2055');
+  await expect(title).toContainText('after 2055');
+  expect(await open()).toBeLessThan(early);
+
+  await views.getByRole('button', { name: 'Plan' }).click();
+  const work = page.getByRole('slider', { name: /months of work/ });
+  await work.fill('0');
+  const replaced = page.locator('dd').first();
+  await expect(replaced).toHaveText(/^0 of \d+$/);
+  await work.fill((await work.getAttribute('max'))!);
+  await expect(replaced).toHaveText(/^(\d+) of \1$/);
+  await accessible();
+});
+
+test('opens the evidence of a solid', async () => {
+  await page.getByRole('navigation', { name: 'Views of the result' }).getByRole('button', { name: 'What' }).click();
+  await expect(page.locator('.tag', { hasText: 'weak today' })).toBeVisible();
+  await page.waitForTimeout(2500); // until the solids have arrived
+  const box = (await page.locator('canvas').boundingBox())!;
+  const tip = page.locator('.tip');
+  for (let y = 0.3; y < 0.75 && !(await tip.isVisible()); y += 0.02) {
+    await page.mouse.move(box.x + box.width * 0.56, box.y + box.height * y);
+  }
+  await expect(tip).toBeVisible();
+  const name = await tip.locator('b').textContent();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/findings\/CA-/);
+  await expect(page.getByRole('heading', { name: name!, exact: true }).first()).toBeVisible();
+  await page.goto('/');
+});
+
 test('filters the inventory, keeps the filter in the address and goes back', async () => {
   await page.getByRole('article', { name: NAME }).getByRole('link', { name: /uses of cryptography/ }).click();
   const status = page.getByRole('status');
@@ -233,10 +283,10 @@ test('plans the work, answers what-if questions and compares plans', async () =>
 
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'fixes')]) {
+  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
-    if (path.includes('applications')) {
+    if (path.includes('applications') && !path.endsWith('results')) {
       await expect(page.locator('.lead')).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

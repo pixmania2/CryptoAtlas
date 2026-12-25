@@ -34,6 +34,26 @@ services in `atlas.yaml`. A finding belongs to the part with the longest folder 
 
 The web app places the nodes in lanes, so the same scan always gives the same picture.
 
+## The results in 3D
+
+Every finding outside of tests is one solid, and the solids move from one view to the next as you scroll. The shapes
+and colours are those of the verdicts everywhere else in the app. Every view has a ground colour of its own.
+
+| View | What the picture means |
+|---|---|
+| Everything | A globe. Each part has a territory as large as its share of all findings |
+| Where | The same globe, unrolled into a map that keeps the areas equal |
+| What | One column for each verdict. All have the same foot, so their heights compare |
+| Q-Day | Each pile stands on the last year in which it matters. A crystal breaks open when that is after Q-Day |
+| Plan | One pile for each step and one row for each wave. What a finished step replaces becomes a sphere |
+
+- Only the 2,000 most serious findings are drawn. The numbers in the text always count all of them.
+- The year in the Q-Day view is the last one for that algorithm in that part. Exposure shows the exact working.
+- The plan is the one that the planner starts with, for 20 days of work a month.
+- Without WebGL the page keeps its text, numbers and links. With reduced motion set in the system, nothing moves by
+  itself and views change at once.
+- three.js draws it. It is loaded only by this page, and comes from the server itself like everything else.
+
 ## Scores and plans
 
 They are worked out from the newest scan each time and never stored with it, so changing an assumption changes nothing

@@ -2,22 +2,55 @@
 @import '@fontsource/ibm-plex-sans/latin-500.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/bricolage-grotesque/latin-800.css';
 
-/* Colour is kept for verdicts. Everything else is ink on paper, so a coloured mark always means something. */
+/*
+ * Three groups of colours.
+ *   Verdicts: --weak and so on for small marks and lines, which stay readable on every ground and field below.
+ *             --weak-pop and so on are the loud versions, for solids and other large shapes. Never for text.
+ *             --weak-soft and so on are tints behind text in --ink or --quiet.
+ *   Fields:   --field-1 to --field-5 are full areas behind a page or a heading. --ink and --quiet are readable on all.
+ *   Frame:    --frame, --on-frame and --spot belong to the navigation and to the one thing that is chosen.
+ */
 :root {
   color-scheme: light dark;
-  --ground: light-dark(#f3f5f4, #0f1214);
-  --surface: light-dark(#ffffff, #161a1f);
-  --sunk: light-dark(#e9edeb, #1e242a);
-  --ink: light-dark(#16201f, #e8ecec);
-  --quiet: light-dark(#55625f, #9ba8a8);
-  --line: light-dark(#d9dfdd, #2b333a);
-  --edge: light-dark(#8a9793, #66747a);
-  --weak: light-dark(#b3202c, #d6333c);
-  --quantum: light-dark(#7655ee, #8f78f4);
-  --withdrawn: light-dark(#c48200, #c8921c);
-  --unknown: light-dark(#6d7875, #8d9a9a);
-  --ok: light-dark(#00907c, #0fa38c);
+  --ground: light-dark(#f7f5ff, #100e1c);
+  --surface: light-dark(#ffffff, #1a1726);
+  --sunk: light-dark(#ebe7fd, #272139);
+  --ink: light-dark(#14121f, #f6f4ff);
+  --quiet: light-dark(#4a4658, #cfc9e6);
+  --line: light-dark(#ddd8f0, #352e4e);
+  --edge: light-dark(#837d9f, #8279a3);
+
+  --weak: light-dark(#e0103a, #ff4d6d);
+  --quantum: light-dark(#6a2cff, #a48bff);
+  --withdrawn: light-dark(#b85900, #ffa726);
+  --unknown: light-dark(#0a70bd, #4db8ff);
+  --ok: light-dark(#00845a, #1fdd9b);
+  --weak-pop: light-dark(#ff2350, #ff3b62);
+  --quantum-pop: light-dark(#7433ff, #8c5cff);
+  --withdrawn-pop: light-dark(#ff9500, #ffa31a);
+  --unknown-pop: light-dark(#1493ff, #35adff);
+  --ok-pop: light-dark(#00c47f, #12d992);
+
+  --weak-soft: color-mix(in srgb, var(--weak-pop) 14%, var(--surface));
+  --quantum-soft: color-mix(in srgb, var(--quantum-pop) 14%, var(--surface));
+  --withdrawn-soft: color-mix(in srgb, var(--withdrawn-pop) 16%, var(--surface));
+  --unknown-soft: color-mix(in srgb, var(--unknown-pop) 14%, var(--surface));
+  --ok-soft: color-mix(in srgb, var(--ok-pop) 14%, var(--surface));
+
+  --field-1: light-dark(#9bdcff, #0b2f7a); /* sky */
+  --field-2: light-dark(#ffe14d, #00454d); /* lemon, or deep teal */
+  --field-3: light-dark(#ffb8dc, #5c0f45); /* pink */
+  --field-4: light-dark(#d3c4ff, #2c1378); /* lilac */
+  --field-5: light-dark(#ffc9a3, #7d2811); /* peach, or terracotta */
+
+  --frame: light-dark(#14121f, #08070f);
+  --on-frame: #f6f4ff;
+  --spot: #ffe14d;
+  --on-spot: #14121f;
+
+  --display: 'Bricolage Grotesque', 'IBM Plex Sans', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --radius: 6px;
 }
@@ -48,7 +81,10 @@ h3 {
 }
 
 h1 {
-  font-size: 24px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -0.02em;
 }
 
 h2 {
@@ -118,9 +154,10 @@ select {
 }
 
 .button.primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border-color: var(--on-spot);
+  background: var(--spot);
+  color: var(--on-spot);
+  font-weight: 600;
 }
 
 .button.plain {
