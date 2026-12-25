@@ -113,6 +113,7 @@ export function ticks(highest: number): number[] {
       display: grid;
       grid-auto-columns: minmax(0, 1fr);
       grid-auto-flow: column;
+      padding-right: 18px; /* room for the last name */
     }
     button {
       position: relative;
@@ -194,10 +195,6 @@ export function ticks(highest: number): number[] {
       justify-content: center;
       justify-items: center;
     }
-    .names span:last-child {
-      justify-content: end;
-      justify-items: end;
-    }
     .names b {
       display: block;
       color: var(--ink);
@@ -220,7 +217,7 @@ export class Timeline {
   });
 
   private readonly each = computed(() => Math.ceil(this.moments().length / 14));
-  protected readonly width = computed(() => this.moments().length * (this.each() === 1 ? 74 : 38));
+  protected readonly width = computed(() => this.moments().length * (this.each() === 1 ? 76 : 44));
 
   protected within(i: number): boolean {
     const [from, to] = this.range();
