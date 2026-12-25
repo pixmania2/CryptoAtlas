@@ -136,7 +136,7 @@ final class ScanCommand implements Callable<Integer> {
             console.println("  could not read " + coverage.failedFiles().size() + " files, first: " + coverage.failedFiles().getFirst());
         }
         if (!coverage.reducedConfidence().isEmpty()) {
-            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file uses" : " files use") + " libraries that were not available, so imports were used instead of types");
+            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file was" : " files were") + " read with less certainty, because a library was not available or part of the file could not be parsed");
         }
         List<LibraryUse> libraries = coverage.libraries();
         if (!libraries.isEmpty()) {

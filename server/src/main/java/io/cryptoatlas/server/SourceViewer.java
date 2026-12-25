@@ -8,22 +8,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Shows a few lines around a finding, read from the project's folder when someone looks. Source code is never stored.
- * Only Java files are shown, because settings files can hold passwords next to the line of interest.
+ * Only code is shown, because settings files can hold passwords next to the line of interest. JavaScript and Python
+ * projects often keep their settings in code, so files with such a name are left out too.
  */
 @Component
 class SourceViewer {
 
     private static final int AROUND = 6;
+    private static final Pattern CODE = Pattern.compile("(?i).*\\.(java|[cm]?[jt]s|[jt]sx|py|vue|svelte)");
+    private static final Pattern SETTINGS = Pattern.compile("(?i)(.*/)?[^/]*(settings?|config|secrets?|credentials?|constants|env)[^/]*\\.([cm]?[jt]s|py)");
 
     /** @param changed whether the file was saved after the scan, so that the line may have moved */
     record Excerpt(int firstLine, List<String> lines, boolean changed) {
     }
 
     Excerpt around(String folder, String path, int line, OffsetDateTime scanned) {
-        if (line < 1 || !path.endsWith(".java") || path.contains("!/")) {
+        if (line < 1 || !CODE.matcher(path).matches() || SETTINGS.matcher(path).matches() || path.contains("!/")) {
             return null;
         }
         try {

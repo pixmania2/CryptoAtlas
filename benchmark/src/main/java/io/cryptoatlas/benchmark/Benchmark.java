@@ -25,6 +25,7 @@ import java.util.TreeSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -149,8 +150,11 @@ public final class Benchmark {
         Map<String, String> certainty = new HashMap<>();
         answerKey(folder.resolve("answer-key.yaml"), expected, certainty);
         expected.removeIf(Item::test); // test classes are not part of an application
+        Map<String, String> places = markers(folder);
+        Set<String> scripts = places.entrySet().stream().filter(e -> !e.getKey().contains(".java:")).map(Map.Entry::getValue).collect(Collectors.toSet());
+        expected.removeIf(i -> scripts.contains(i.id()));
         Map<String, String> markers = new HashMap<>();
-        markers(folder).forEach((place, id) -> markers.put(place.replaceFirst("^.*?(src/)?(main|test)/java/", ""), id));
+        places.forEach((place, id) -> markers.put(place.replaceFirst("^.*?(src/)?(main|test)/java/", ""), id));
         Set<Item> found = new TreeSet<>();
         for (Finding f : findings) {
             // Compiled code gives a statement's first line for the constants on its later lines.

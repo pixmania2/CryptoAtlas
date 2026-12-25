@@ -8,7 +8,7 @@ import java.util.Map;
  *
  * @param filesScanned      source files fully read
  * @param failedFiles       files that could not be parsed
- * @param reducedConfidence files where some library types were missing, so imports were used instead
+ * @param reducedConfidence files where some library types were missing, so imports were used instead, or where part of the text could not be parsed
  * @param notScanned        files this version does not read, counted by extension
  * @param classesScanned    compiled classes read
  * @param libraries         cryptography found inside each library
