@@ -65,7 +65,8 @@ The project's build is a program that somebody else may have written, so it runs
 project's tests do not run in this step, but its Maven plugins do, and they could send your source code somewhere. This is
 the same risk as building the project yourself. Do not test fixes of a project whose build you do not trust.
 
-Downloaded libraries stay in one Docker volume for each project, named `crypto-atlas-libraries-…`. Containers and
+Downloaded libraries stay in one Docker volume for each project, named `crypto-atlas-libraries-…`. You can
+delete these volumes at any time, and the next fix downloads the libraries again. Containers and
 temporary copies are deleted after each fix. The result of the tests before the change is kept for each commit, so a
 second fix in the same project is faster.
 
