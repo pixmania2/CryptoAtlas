@@ -35,7 +35,7 @@ interface Section {
 @Component({
   imports: [MapCanvas, RouterLink, VerdictMark],
   template: `
-    <header>
+    <header #bar>
       <h1>Map</h1>
       <label class="hidden" for="scope">Applications</label>
       <select id="scope" class="input" (change)="show($any($event.target).value)">
@@ -62,15 +62,17 @@ interface Section {
     </header>
 
     @if (map.hasValue() && map.value()!.nodes.length) {
-      <atlas-map-canvas [map]="map.value()!" [hidden]="hidden()" [selected]="selected()" (pick)="pick($event)" />
+      <atlas-map-canvas [map]="map.value()!" [hidden]="hidden()" [selected]="selected()" [below]="bar" (pick)="pick($event)" />
       <aside [attr.aria-label]="node() ? node()!.label : 'Everything on the map'">
         @if (node(); as n) {
           <button class="button plain close" type="button" (click)="pick(null)">Show everything</button>
-          <h2>{{ n.label }}</h2>
-          <p class="quiet">{{ describe(n) }}</p>
-          @if (n.verdict) {
-            <atlas-verdict [verdict]="n.verdict" />
-          }
+          <div class="chosen" [style.background]="n.verdict ? 'var(--' + n.verdict.toLowerCase() + '-soft)' : 'var(--sunk)'">
+            <h2>{{ n.label }}</h2>
+            <p class="quiet">{{ describe(n) }}</p>
+            @if (n.verdict) {
+              <atlas-verdict [verdict]="n.verdict" />
+            }
+          </div>
           @for (l of findings(); track l.app.id) {
             <p>
               <a [routerLink]="['/applications', l.app.id, 'inventory']" [queryParams]="l.query">See {{ text(l.count, 'finding') }}{{ application() || scanned().length < 2 ? '' : ' in ' + l.app.name }}</a>
@@ -78,10 +80,15 @@ interface Section {
           }
           @if (affected().length) {
             <section>
-              <h3>A change here can affect</h3>
+              <h3 class="affects">A change here can affect <span class="big number">{{ affected().length }}</span></h3>
               <ul>
                 @for (a of affected(); track a.key) {
-                  <li><button type="button" (click)="pick(a.key)">{{ a.label }} <span class="quiet">{{ kind(a) }}</span></button></li>
+                  <li><button type="button" (click)="pick(a.key)">
+                    @if (a.verdict) {
+                      <atlas-verdict [verdict]="a.verdict" [text]="false" />
+                    }
+                    {{ a.label }} <span class="quiet">{{ kind(a) }}</span>
+                  </button></li>
                 }
               </ul>
             </section>
@@ -104,6 +111,8 @@ interface Section {
             </section>
           }
         } @else {
+          <h2>What stands on what</h2>
+          <p class="quiet">Everything leans on the floors below it. Choose something to see how far a change to it spreads.</p>
           <label class="hidden" for="find">Find on the map</label>
           <input id="find" class="input" type="search" placeholder="Find on the map" [value]="wanted()" (input)="wanted.set($any($event.target).value)" />
           @for (g of everything(); track g.title) {
@@ -134,22 +143,34 @@ interface Section {
   styles: `
     :host {
       display: grid;
-      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+      position: relative;
       height: 100%;
+      overflow: hidden;
+      background: var(--field-1);
+    }
+    atlas-map-canvas {
+      position: absolute;
+      inset: 0;
     }
     header {
+      z-index: 1;
       grid-column: 1 / -1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px 18px;
-      padding: 18px 24px;
-      border-bottom: 1px solid var(--line);
+      gap: 10px 16px;
+      padding: 24px 24px 0 32px;
+      pointer-events: none;
+    }
+    header > * {
+      pointer-events: auto;
     }
     fieldset {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 18px;
+      gap: 6px;
+      min-width: 0;
       margin: 0 0 0 auto;
       padding: 0;
       border: 0;
@@ -158,33 +179,64 @@ interface Section {
       display: inline-flex;
       align-items: center;
       gap: 7px;
+      min-height: 32px;
+      padding: 0 12px 0 10px;
+      border-radius: 16px;
+      background: var(--surface);
+      font-weight: 500;
       cursor: pointer;
+    }
+    fieldset label:has(:focus-visible) {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
     }
     fieldset input {
       margin: 0;
       accent-color: var(--ink);
     }
     aside {
+      z-index: 1;
+      grid-column: 2;
       display: grid;
       align-content: start;
-      gap: 8px;
+      gap: 10px;
+      width: 312px;
+      margin: 18px 24px 20px 0;
       padding: 18px 20px;
       overflow: auto;
-      border-left: 1px solid var(--line);
+      border-radius: 14px;
       background: var(--surface);
     }
     aside h2 {
+      font: 800 22px/1.15 var(--display);
+      letter-spacing: -0.02em;
       overflow-wrap: anywhere;
+    }
+    .chosen {
+      display: grid;
+      justify-items: start;
+      gap: 4px;
+      padding: 14px;
+      border-radius: 10px;
     }
     .close {
       justify-self: start;
-      margin: -6px 0 0 -14px;
+      margin: -6px 0 -4px -14px;
     }
     section {
-      margin-top: 10px;
+      margin-top: 8px;
+    }
+    .affects {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+    }
+    .big {
+      font: 800 52px/0.85 var(--display);
+      letter-spacing: -0.04em;
     }
     ul {
-      margin: 4px 0 0;
+      margin: 6px 0 0;
       padding: 0;
       list-style: none;
     }
@@ -193,10 +245,10 @@ interface Section {
       align-items: center;
       gap: 8px;
       width: 100%;
-      padding: 3px 6px;
-      margin-left: -6px;
+      padding: 4px 8px;
+      margin-left: -8px;
       border: 0;
-      border-radius: 4px;
+      border-radius: 6px;
       background: none;
       text-align: left;
       overflow-wrap: anywhere;
@@ -206,16 +258,29 @@ interface Section {
       background: var(--sunk);
     }
     .empty {
-      padding: 24px;
+      grid-column: 1;
+      padding: 32px;
     }
     @media (max-width: 900px) {
       :host {
-        grid-template: auto 60vh auto / minmax(0, 1fr);
+        display: block;
         height: auto;
+        min-height: 100%;
+      }
+      header {
+        padding: 16px;
+      }
+      fieldset {
+        margin: 0;
+      }
+      atlas-map-canvas {
+        position: relative;
+        inset: auto;
+        height: 62vh;
       }
       aside {
-        border-top: 1px solid var(--line);
-        border-left: 0;
+        width: auto;
+        margin: 0 12px 12px;
       }
     }
   `,
@@ -253,30 +318,25 @@ export class MapPage {
     return KINDS.map((k) => ({ title: plural(k), nodes: nodes.filter((n) => n.kind === k) })).filter((g) => g.nodes.length);
   });
 
-  /** Links of the chosen node, hidden algorithms included. */
+  /** What the chosen node uses, hidden algorithms included. */
   protected readonly links = computed<Section[]>(() => {
     const n = this.node();
     const groups = new Map<string, MapNode[]>();
-    for (const e of n ? this.whole().edges : []) {
-      if (e.from === n!.key || e.to === n!.key) {
-        const outward = e.from === n!.key;
-        if (!outward && n!.kind !== 'ALGORITHM') {
-          continue; // listed under what a change can affect
-        }
-        const title = outward ? LINKS[e.link] : 'Is used by';
-        groups.set(title, [...(groups.get(title) ?? []), this.byKey().get(outward ? e.to : e.from)!]);
+    for (const e of this.whole().edges) {
+      if (e.from === n?.key) {
+        groups.set(LINKS[e.link], [...(groups.get(LINKS[e.link]) ?? []), this.byKey().get(e.to)!]);
       }
     }
     return [...groups].map(([title, nodes]) => ({ title, nodes: nodes.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label)) }));
   });
 
-  /** Everything that leans on the chosen node, directly or through something else. */
+  /** Everything that leans on the chosen node, what does so directly first. */
   protected readonly affected = computed<MapNode[]>(() => {
     const n = this.node();
-    if (!n || n.kind === 'ALGORITHM') {
+    if (!n) {
       return [];
     }
-    return [...reach(this.whole().edges, n.key).above].map((k) => this.byKey().get(k)!);
+    return [...reach(this.whole().edges, n.key).above.keys()].map((k) => this.byKey().get(k)!);
   });
 
   protected readonly findings = computed(() => {

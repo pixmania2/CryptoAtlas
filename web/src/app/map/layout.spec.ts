@@ -1,5 +1,5 @@
 import { CryptoMap, MapNode, NodeKind, Verdict } from '../model';
-import { Group, NODE_HEIGHT, arrange, reach } from './layout';
+import { Group, arrange, reach } from './layout';
 
 function node(kind: NodeKind, label: string, verdict: Verdict | null = null): MapNode {
   return { key: label, kind, label, detail: '', verdict, findings: [] };
@@ -43,21 +43,42 @@ describe('arrange', () => {
     expect(placed.length).toBe(400);
     for (const a of placed) {
       for (const b of placed) {
-        expect(a === b || Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= NODE_HEIGHT).toBe(true);
+        expect(a === b || Math.hypot(...a.at.map((x, k) => x - b.at[k])) > (a.size + b.size) / 2).toBe(true);
       }
+    }
+  });
+});
+
+describe('floors', () => {
+  it('stands everything above what it leans on, and algorithms on the ground of their verdict', () => {
+    const { placed, plates } = arrange(MAP, new Set(), 1.4);
+    const height = (label: string) => placed.find((p) => p.node.label === label)!.at[1];
+    expect(height('pay:443')).toBeGreaterThan(height('pay'));
+    expect(height('pay')).toBeGreaterThan(height('ledger'));
+    expect(height('ledger')).toBeGreaterThan(height('CN=pay'));
+    expect(height('MD5')).toBe(0);
+    for (const p of placed) {
+      const ground = plates.filter((g) => g.at[1] === p.at[1] && Math.abs(g.at[0] - p.at[0]) < g.width / 2 && Math.abs(g.at[2] - p.at[2]) < g.depth / 2);
+      expect(ground.length).toBe(1);
+      expect(ground[0].verdict).toBe(p.node.kind === 'ALGORITHM' ? p.node.verdict : null);
     }
   });
 });
 
 describe('reach', () => {
   it('finds everything that a certificate change can affect', () => {
-    expect([...reach(MAP.edges, 'CN=pay').above].sort()).toEqual(['pay', 'pay:443']);
+    expect([...reach(MAP.edges, 'CN=pay').above.keys()].sort()).toEqual(['pay', 'pay:443']);
   });
 
   it('follows dependencies upwards and stops at what a node uses itself', () => {
     const { above, below } = reach(MAP.edges, 'ledger');
-    expect([...above].sort()).toEqual(['pay', 'pay:443']);
+    expect([...above.keys()].sort()).toEqual(['pay', 'pay:443']);
     expect([...below]).toEqual(['MD5']);
+  });
+
+  it('counts the links between, along the shortest way', () => {
+    expect(Object.fromEntries(reach(MAP.edges, 'MD5').above)).toEqual({ ledger: 1, pay: 2, 'pay:443': 3 });
+    expect(reach(MAP.edges, 'CN=pay').above.get('pay:443')).toBe(1);
   });
 
   it('ends on circular links', () => {
@@ -65,6 +86,6 @@ describe('reach', () => {
       { from: 'a', to: 'b', link: 'DEPENDS_ON' as const, findings: [] },
       { from: 'b', to: 'a', link: 'DEPENDS_ON' as const, findings: [] },
     ];
-    expect([...reach(edges, 'a').above]).toEqual(['b']);
+    expect([...reach(edges, 'a').above.keys()]).toEqual(['b']);
   });
 });
