@@ -13,5 +13,6 @@ export const routes: Routes = [
   { path: 'applications/:application/history', title: 'History · Crypto Atlas', loadComponent: () => import('./history/history').then((m) => m.HistoryPage) },
   { path: 'fixes/:fix', title: 'Fix · Crypto Atlas', loadComponent: () => import('./fix/fix').then((m) => m.FixPage) },
   { path: 'activity', title: 'Activity · Crypto Atlas', loadComponent: () => import('./activity').then((m) => m.Activity) },
+  { path: 'team', title: 'Team · Crypto Atlas', loadComponent: () => import('./team').then((m) => m.TeamPage) },
   { path: '**', redirectTo: '' },
 ];

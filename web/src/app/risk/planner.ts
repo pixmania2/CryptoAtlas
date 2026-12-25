@@ -123,7 +123,7 @@ import { QDaySlider } from './slider';
 
           <section>
             <h2>Compare plans</h2>
-            <form (submit)="keep($event, called)">
+            <form [hidden]="!state.may('EDITOR')" (submit)="keep($event, called)">
               <label class="field">Name for this plan<input #called type="text" maxlength="100" required /></label>
               <button class="button primary">Keep this plan</button>
             </form>
@@ -150,7 +150,7 @@ import { QDaySlider } from './slider';
                         <td class="right actions">
                           <button type="button" class="button plain" [attr.aria-pressed]="against() === o.id" (click)="against.set(against() === o.id ? null : o.id)">{{ against() === o.id ? 'Hide in the chart' : 'Show in the chart' }}<span class="hidden"> for {{ o.name }}</span></button>
                           <button type="button" class="button plain" (click)="load(o.scenario)">Open<span class="hidden"> {{ o.name }}</span></button>
-                          <button type="button" class="button plain" (click)="remove(o)">Remove<span class="hidden"> {{ o.name }}</span></button>
+                          <button [hidden]="!state.may('EDITOR')" type="button" class="button plain" (click)="remove(o)">Remove<span class="hidden"> {{ o.name }}</span></button>
                         </td>
                       </tr>
                     }
@@ -296,7 +296,7 @@ export class PlannerPage {
   protected readonly problem = signal('');
 
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly settings = steady(httpResource<Settings>(() => '/api/assumptions'));
   protected readonly qDay = linkedSignal(() => this.settings()?.assumptions.qDay ?? 2038);
   protected readonly team = signal(20);

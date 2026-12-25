@@ -175,7 +175,7 @@ interface Bar {
                       <th scope="row">{{ p.name }}</th>
                       @for (f of facts; track f.fact) {
                         <td>
-                          <input class="input number" type="number" min="0" [max]="f.highest" [step]="f.step" [value]="p.set[f.fact] ?? ''" [placeholder]="p.facts[f.fact].value"
+                          <input class="input number" type="number" min="0" [disabled]="!state.may('EDITOR')" [max]="f.highest" [step]="f.step" [value]="p.set[f.fact] ?? ''" [placeholder]="p.facts[f.fact].value"
                             [title]="p.facts[f.fact].why" [attr.aria-label]="f.name + ', ' + p.name" [attr.aria-description]="'Now ' + p.facts[f.fact].value + '. ' + p.facts[f.fact].why"
                             (change)="know(p, f.fact, $any($event.target))" />
                           <small class="quiet">{{ origin(p, f.fact) }}</small>
@@ -199,7 +199,7 @@ interface Bar {
               <label class="field">Weight of withdrawn algorithms, against broken ones<input type="number" min="0" max="1" step="0.1" [value]="tried().withdrawn" (change)="attempt('withdrawn', $any($event.target))" /></label>
             </div>
             <div class="buttons">
-              <button type="button" class="button primary" [disabled]="!changed()" (click)="save()">Save for every page</button>
+              <button [hidden]="!state.may('EDITOR')" type="button" class="button primary" [disabled]="!changed()" (click)="save()">Save for every page</button>
               <button type="button" class="button" [disabled]="!changed()" (click)="tried.set(s.assumptions)">Back to the saved values</button>
               <button type="button" class="button plain" (click)="tried.set(s.start)">Starting values</button>
               <span role="status" class="quiet">{{ changed() ? 'You are trying values that are not saved.' : '' }}</span>
@@ -417,7 +417,7 @@ export class ExposurePage {
   protected readonly problem = signal('');
 
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   private readonly settingsResource = httpResource<Settings>(() => '/api/assumptions');
   protected readonly settings = steady(this.settingsResource);
   /** The assumptions on the screen, which may not be saved. */

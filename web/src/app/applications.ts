@@ -17,11 +17,13 @@ const FEW = 4;
       <header>
         <h1>Applications</h1>
         @if (state.applications().length) {
-          <button class="button" type="button" (click)="adding.set(!adding())" [attr.aria-expanded]="adding() || null">Add an application</button>
+          <button [hidden]="!state.may('ADMIN')" class="button" type="button" (click)="adding.set(!adding())" [attr.aria-expanded]="adding() || null">Add an application</button>
         }
       </header>
 
-      @if (adding() || (state.loaded() && !state.applications().length)) {
+      @if (state.loaded() && !state.applications().length && !state.may('ADMIN')) {
+        <p>There are no applications yet. An administrator can add one.</p>
+      } @else if (adding() || (state.loaded() && !state.applications().length)) {
         @if (!state.applications().length) {
           <div class="welcome">
             <div>
@@ -70,13 +72,13 @@ const FEW = 4;
             </div>
             @if (app.current && active(app.current)) {
               <p class="progress" role="status"><span class="pulse" aria-hidden="true"></span>{{ app.current.status === 'QUEUED' ? app.current.progress || 'Waiting for a worker' : app.current.progress }}</p>
-              <button class="button" type="button" (click)="state.cancel(app.current)">Cancel</button>
+              <button [hidden]="!state.may('EDITOR')" class="button" type="button" (click)="state.cancel(app.current)">Cancel</button>
             } @else {
               @if (app.latest) {
                 <a class="button primary" [routerLink]="['/applications', app.id, 'results']">See the results</a>
               }
-              <button class="button" [class.primary]="!app.latest" type="button" (click)="open(app)">{{ app.latest ? 'Scan again' : 'Scan' }}</button>
-              <button class="button plain" type="button" (click)="leaving.set(app)">Remove</button>
+              <button [hidden]="!state.may('EDITOR')" class="button" [class.primary]="!app.latest" type="button" (click)="open(app)">{{ app.latest ? 'Scan again' : 'Scan' }}</button>
+              <button [hidden]="!state.may('ADMIN')" class="button plain" type="button" (click)="leaving.set(app)">Remove</button>
             }
           </div>
 

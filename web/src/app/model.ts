@@ -150,8 +150,34 @@ export interface Coverage {
   conflicts: Conflict[];
 }
 
+/** Each role may do what the one before it may, and more. */
+export type Role = 'VIEWER' | 'EDITOR' | 'ADMIN';
+
+export interface Session {
+  /** Whether there are accounts, so that people have to sign in. */
+  team: boolean;
+  name: string | null;
+  role: Role | null;
+}
+
+export interface Account {
+  id: number;
+  name: string;
+  role: Role;
+  createdAt: string;
+}
+
+export interface AccessToken {
+  id: number;
+  name: string;
+  createdAt: string;
+  usedAt: string | null;
+}
+
 export interface AuditEntry {
   at: string;
+  /** Empty for entries from before there was a login, and for what the server did itself. */
+  who: string;
   action: string;
   subject: string;
   detail: string;
