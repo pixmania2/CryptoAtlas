@@ -32,8 +32,8 @@ is safe.
 
 | | |
 |---|---|
-| ![Results: every use of cryptography is a solid on a globe](docs/images/results.png) | ![A finding with its five kinds of evidence](docs/images/finding.png) |
-| **Results.** Every use of cryptography is one solid | **Finding.** Why it says so, with all the evidence |
+| ![Results: every use of cryptography is a solid on a globe](docs/images/results.png) | ![A finding: what could break it, where it is and how its score is worked out](docs/images/finding.png) |
+| **Results.** Every use of cryptography is one solid | **Finding.** Where it is, and every number behind its score |
 | ![Exposure: what becomes readable when quantum computers are large enough](docs/images/exposure.png) | ![Planner: the steps in order, and the risk that is left after each](docs/images/planner.png) |
 | **Exposure.** What becomes readable, and when | **Planner.** What to change first |
 
