@@ -3,16 +3,20 @@ package io.cryptoatlas.fix;
 import io.cryptoatlas.fix.FixReport.Outcome;
 import io.cryptoatlas.fix.FixReport.Result;
 import io.cryptoatlas.fix.FixReport.Stage;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -106,6 +110,29 @@ class RepositoryTest {
         String text = "a" + "é€".repeat(20_000) + "\n";
         Files.writeString(copy.project().resolve("src/a.txt"), text);
         assertTrue(Repository.diff(copy, List.of("src/a.txt")).contains("+" + text));
+    }
+
+    /** The temporary folder is often on another drive than the project, and Git cannot link files between drives. */
+    @Test
+    void copiesToAnotherDrive() throws Exception {
+        Path other = Stream.of(Path.of("/dev/shm"), Path.of("target").toAbsolutePath()).filter(Files::isDirectory)
+                .filter(p -> !store(p).equals(store(repository))).findFirst().orElse(null);
+        Assumptions.assumeTrue(other != null, "this computer has only one drive to test with");
+        Path target = Files.createTempDirectory(other, "atlas-test");
+        try {
+            assertEquals("one\n", Files.readString(Repository.copy(repository.resolve("shop"), target.resolve("copy")).project().resolve("src/a.txt")));
+            assertTrue(Repository.createBranch(repository.resolve("shop"), report(git("rev-parse", "HEAD")), target.resolve("work")).startsWith("crypto-atlas/"));
+        } finally {
+            Repository.delete(target);
+        }
+    }
+
+    private static FileStore store(Path path) {
+        try {
+            return Files.getFileStore(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Test

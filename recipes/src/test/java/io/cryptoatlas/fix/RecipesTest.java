@@ -65,14 +65,14 @@ class RecipesTest {
     @Test
     void movesAesEcbToGcmOnBothSidesAndKeepsTheRestOfTheCode() throws Exception {
         FixReport report = TestProject.lab(folder).preview("AES-ECB", "RecordVault.java");
-        String text = report.files().get("records/src/main/java/com/fernway/records/RecordVault.java");
+        String text = report.files().get("records/src/main/java/com/fernway/records/RecordVault.java").replace("\r\n", "\n"); // as Git checks out on Windows
         assertTrue(text.contains("return Base64.getEncoder().encodeToString(AuthenticatedAes.encrypt(key, account.getBytes(StandardCharsets.UTF_8)));"), text);
         assertTrue(text.contains("""
                         byte[] data = Base64.getDecoder().decode(stored);
                         return new String(AuthenticatedAes.decrypt(key, data), StandardCharsets.UTF_8);
                 """), text);
         assertFalse(text.contains("import javax.crypto.Cipher;"));
-        assertTrue(report.files().get("records/src/main/java/com/fernway/records/AuthenticatedAes.java").startsWith("package com.fernway.records;\n"));
+        assertTrue(report.files().get("records/src/main/java/com/fernway/records/AuthenticatedAes.java").startsWith("package com.fernway.records;"));
         assertEquals(2, report.files().size());
     }
 

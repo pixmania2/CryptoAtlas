@@ -57,7 +57,8 @@ public final class Repository {
     }
 
     private static void clone(Path repository, Path target, String commit) throws IOException, InterruptedException {
-        must(git(repository, "clone", "-q", "--local", "--no-checkout", "--no-tags", repository.toString(), target.toString()));
+        // Without --local, Git copies its files when it cannot link them, as between two drives.
+        must(git(repository, "clone", "-q", "--no-checkout", "--no-tags", repository.toString(), target.toString()));
         must(git(target, "checkout", "-q", "--detach", commit));
     }
 
