@@ -1,6 +1,11 @@
 # Crypto Atlas
 
+[![Build](https://github.com/pixmania2/CryptoAtlas/actions/workflows/build.yml/badge.svg)](https://github.com/pixmania2/CryptoAtlas/actions/workflows/build.yml)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue)](LICENSE)
+
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
+
+![The map: servers, services, modules, keys and algorithms as floors in 3D. MD5 is chosen, and everything that a change to it can affect is lit](docs/images/map.png)
 
 It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
@@ -18,26 +23,37 @@ example.
 
 You can explore the result in your browser: which services use which algorithms, what a change to a key would affect,
 the evidence behind every finding, and what the scan could not see. It then shows what becomes readable and when, and
-plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch. It replays the past of a repository to show which commit brought what, and
-it can stop a pull request that adds weak cryptography.
+plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch. It
+replays the past of a repository to show which commit brought what, and it can stop a pull request that adds weak
+cryptography.
 
 It works for one person or a team, and an AI assistant can ask it questions. AI is optional and never decides that something
 is safe.
 
+| | |
+|---|---|
+| ![Results: every use of cryptography is a solid on a globe](docs/images/results.png) | ![A finding with its five kinds of evidence](docs/images/finding.png) |
+| **Results.** Every use of cryptography is one solid | **Finding.** Why it says so, with all the evidence |
+| ![Exposure: what becomes readable when quantum computers are large enough](docs/images/exposure.png) | ![Planner: the steps in order, and the risk that is left after each](docs/images/planner.png) |
+| **Exposure.** What becomes readable, and when | **Planner.** What to change first |
+
 ## Try it
 
-You need [JDK 25](https://adoptium.net/temurin/releases/?version=25). Maven is downloaded for you on the first build.
-On Linux or macOS, write `./mvnw`, `./atlas-server.sh` and `./atlas.sh` in place of the `.cmd` names.
+You need [Git](https://git-scm.com/downloads) and [JDK 25](https://adoptium.net/temurin/releases/?version=25). Maven and
+Node are downloaded for you on the first build. On Linux or macOS, write `./mvnw`, `./atlas-server.sh` and `./atlas.sh`
+in place of the `.cmd` names, and do not build as root. In PowerShell, put `.\` in front of them.
 
 ```
+git clone https://github.com/pixmania2/CryptoAtlas
+cd CryptoAtlas
 mvnw.cmd package
 mvnw.cmd -f lab/pom.xml package
 atlas-server.cmd
 ```
 
 Open <http://localhost:8787>, add the full path of the `lab` folder and start a scan. `lab` is Fernway Payments, a
-made-up company whose code has weak and quantum-breakable cryptography planted in it. Any other folder with
-code works the same way. Press Ctrl+C in the window to stop the server.
+made-up company whose code has weak and quantum-breakable cryptography planted in it, with keys that protect nothing. Any
+other folder with code works the same way. Press Ctrl+C in the window to stop the server.
 
 You need no database. The server brings its own PostgreSQL and keeps everything in the `.crypto-atlas` folder of your
 user account. Delete that folder to start again from nothing.
@@ -223,3 +239,13 @@ cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and th
 [docs/fixes.md](docs/fixes.md) explains the fix lab and how to add a recipe.
 [docs/drift.md](docs/drift.md) explains the gate, the policy and the history.
 [docs/ai.md](docs/ai.md) explains what AI may do, and what is sent to it.
+
+## Taking part
+
+Found cryptography that it missed or named wrongly? [Open an issue](https://github.com/pixmania2/CryptoAtlas/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test a change. Please report security problems
+[in private](SECURITY.md).
+
+## Licence
+
+[Apache License 2.0](LICENSE). Copyright 2026 Hardik Agrawal.

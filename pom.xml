@@ -6,6 +6,17 @@
   <version>0.7.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Crypto Atlas</name>
+  <description>Finds the cryptography inside your software and shows what a quantum computer would break</description>
+  <url>https://github.com/pixmania2/CryptoAtlas</url>
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/pixmania2/CryptoAtlas</url>
+  </scm>
 
   <modules>
     <module>core</module>

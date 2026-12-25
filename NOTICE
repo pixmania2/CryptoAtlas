@@ -1,0 +1,6 @@
+Crypto Atlas
+Copyright 2026 Hardik Agrawal
+
+The JSON schemas in core/src/test/resources/schema are used by the tests only. The CycloneDX and JSF schemas come from
+the CycloneDX project (https://github.com/CycloneDX/specification, Apache License 2.0), the SPDX licence list schema
+from the same place, and the SARIF schema from OASIS (https://github.com/oasis-tcs/sarif-spec).
