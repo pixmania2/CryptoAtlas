@@ -1,5 +1,7 @@
 package io.cryptoatlas.fix;
 
+import io.cryptoatlas.collector.git.Command;
+import io.cryptoatlas.collector.git.Git;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,7 +83,7 @@ final class Docker {
                 Files.writeString(folder.resolve("Dockerfile"), Resources.text("checks/servers.Dockerfile"));
                 must(docker(options.limit(), "build", "-q", "-t", image, folder.toString()), "The image with nginx and OpenSSH could not be made");
             } finally {
-                Repository.delete(folder);
+                Git.delete(folder);
             }
         } else {
             must(docker(options.limit(), "pull", "-q", image), "The image " + image + " could not be downloaded");

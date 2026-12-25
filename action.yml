@@ -1,0 +1,32 @@
+name: Crypto Atlas gate
+description: Fails a pull request that adds cryptography your policy does not allow. Old problems do not fail it.
+inputs:
+  folder:
+    description: Project folder in the repository
+    default: .
+  base:
+    description: Commit that the change is compared with. By default the base of the pull request, or the commit before the push
+    default: ${{ github.event.pull_request.base.sha || github.event.before }}
+  sarif:
+    description: Where to write a SARIF file for GitHub code scanning
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "25"
+    - name: Build Crypto Atlas
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        ./mvnw -q -B -DskipTests -pl cli -am package
+    - name: Check the change
+      shell: bash
+      env: # as variables, so that no name can be read as a command
+        FOLDER: ${{ inputs.folder }}
+        BASE: ${{ inputs.base }}
+        SARIF: ${{ inputs.sarif }}
+      run: |
+        "$GITHUB_ACTION_PATH/atlas.sh" gate "$FOLDER" --base "$BASE" ${SARIF:+--sarif "$SARIF"}

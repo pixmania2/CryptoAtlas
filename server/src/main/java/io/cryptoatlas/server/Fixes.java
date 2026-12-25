@@ -1,5 +1,6 @@
 package io.cryptoatlas.server;
 
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.fix.FixLab;
@@ -168,7 +169,7 @@ class Fixes {
                 db.sql("update fix set branch = ? where id = ?").params(branch, id).update();
                 audit.write("branch created", detail.fix.application, branch + " from fix " + id);
             } finally {
-                Repository.delete(work);
+                Git.delete(work);
             }
         } catch (IOException e) {
             throw Problem.conflict(e.getMessage());

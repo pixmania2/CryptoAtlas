@@ -1,0 +1,6 @@
+# How Crypto Atlas checks its own code.
+exclude: # files that name bad cryptography on purpose
+  - lab/
+  - benchmark/
+  - collectors/src/main/resources/
+  - recipes/src/main/resources/

@@ -1,6 +1,7 @@
 package io.cryptoatlas.fix;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.core.Product;
 import io.cryptoatlas.core.algorithm.Verdict;
 import io.cryptoatlas.core.model.CodeContext;
@@ -72,7 +73,7 @@ public final class FixLab {
         Path copy = work;
         if (copy != null) {
             try {
-                Repository.delete(copy);
+                Git.delete(copy);
             } catch (IOException e) {
                 // clean() removes it next time
             }
@@ -82,7 +83,7 @@ public final class FixLab {
     /** Removes what an earlier run left behind when it was stopped from outside. Not for use while another one runs. */
     public void clean() throws IOException, InterruptedException {
         Path copies = options.home().resolve("copies");
-        Repository.delete(copies);
+        Git.delete(copies);
         try {
             docker.clean();
         } catch (IOException e) {
@@ -106,7 +107,7 @@ public final class FixLab {
         try {
             return new Run(folder.toRealPath(), work, clock).go(findingId, test);
         } finally {
-            Repository.delete(work);
+            Git.delete(work);
         }
     }
 

@@ -1,6 +1,7 @@
 package io.cryptoatlas.fix;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.core.model.Finding;
 
 import java.io.IOException;
@@ -67,7 +68,7 @@ final class TestProject {
         try {
             return new FixLab(options(home), t -> { }).preview(folder, finding(algorithm, path).id());
         } finally {
-            Repository.delete(home);
+            Git.delete(home);
         }
     }
 
