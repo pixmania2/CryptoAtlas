@@ -32,7 +32,17 @@ services in `atlas.yaml`. A finding belongs to the part with the longest folder 
 - Parts of several applications share a node only when it is the same key, library, server or algorithm.
 - Test code is not on the map.
 
-The web app places the nodes in lanes, so the same scan always gives the same picture.
+The web app stands the nodes on floors, in 3D. Each floor leans on the ones below it: servers, services, modules, keys
+and libraries, and algorithms at the bottom, with a ground for each verdict. Within a floor the most serious are on the
+left, so the same scan always gives the same picture.
+
+- The solids are those of the results. A larger one has more findings, and a plain disc has none of its own.
+- A link has the colour of what it leans on, so red threads lead up from whatever is weak today.
+- Choosing a node sends light up the links along which a change to it spreads. Everything it can affect lights up in
+  that order and the rest steps back. The links down to what the node itself uses are lit too, but nothing moves there.
+- Names that would overlap are left out until you zoom in. The list beside the picture always has all of them, and
+  does everything that the picture does. Without WebGL it is all there is.
+- With reduced motion set in the system, nothing moves by itself.
 
 ## The results in 3D
 
@@ -52,7 +62,7 @@ and colours are those of the verdicts everywhere else in the app. Every view has
 - The plan is the one that the planner starts with, for 20 days of work a month.
 - Without WebGL the page keeps its text, numbers and links. With reduced motion set in the system, nothing moves by
   itself and views change at once.
-- three.js draws it. It is loaded only by this page, and comes from the server itself like everything else.
+- three.js draws it. It is loaded only by this page and the map, and comes from the server itself like everything else.
 
 ## Scores and plans
 

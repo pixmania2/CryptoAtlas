@@ -158,7 +158,7 @@ test('shows on the map what a certificate change can affect', async () => {
   await page.getByRole('button', { name: 'CN=localhost' }).click();
   const panel = page.getByRole('complementary', { name: 'CN=localhost' });
   await expect(panel.getByRole('heading', { name: 'A change here can affect' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^pay service/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /pay service$/ })).toBeVisible();
   await accessible();
   await panel.getByRole('link', { name: /See \d+ findings/ }).click();
   await expect(page.getByRole('status')).toHaveText(/^\s*\d findings\s*$/);
@@ -167,14 +167,13 @@ test('shows on the map what a certificate change can affect', async () => {
 
 test('chooses a node by clicking the drawing', async () => {
   await page.getByRole('button', { name: 'Fit' }).click();
-  const box = (await page.locator('canvas').first().boundingBox())!;
-  // The first lane holds only the lab's one server, half way down.
-  let found = false;
-  for (let y = 0.3; y < 0.8 && !found; y += 0.02) {
-    await page.mouse.click(box.x + 80, box.y + box.height * y);
-    found = await page.getByRole('heading', { name: 'localhost:8443' }).isVisible();
-  }
-  expect(found).toBe(true);
+  const name = page.locator('.name', { hasText: 'localhost:8443' });
+  await expect(name).toBeVisible();
+  await page.waitForTimeout(2500); // until the solids have arrived
+  const box = (await name.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y - 32); // its solid stands above its name
+  await expect(page.getByRole('heading', { name: 'localhost:8443' })).toBeVisible();
+  await expect(page.locator('.name.chosen')).toHaveText('localhost:8443');
   await page.getByRole('button', { name: 'Show everything' }).click();
   await expect(page.getByLabel('Find on the map')).toBeVisible();
 });
