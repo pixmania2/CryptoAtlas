@@ -194,6 +194,10 @@ export function ticks(highest: number): number[] {
       justify-content: center;
       justify-items: center;
     }
+    .names span:last-child {
+      justify-content: end;
+      justify-items: end;
+    }
     .names b {
       display: block;
       color: var(--ink);
