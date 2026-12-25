@@ -78,7 +78,7 @@ final class ScanCommand implements Callable<Integer> {
         conflicts(console, result);
         long classes = result.coverage().classesScanned();
         console.println(AUTO.string("@|bold " + result.findings().size() + " uses of cryptography|@ in "
-                + result.coverage().filesScanned() + " Java files" + (classes == 0 ? "" : " and " + classes + " compiled classes") + ", " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
+                + result.coverage().filesScanned() + " source files" + (classes == 0 ? "" : " and " + classes + " compiled classes") + ", " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
         console.println("  weak today " + count(result, weak) + ", quantum-breakable " + count(result, quantum)
                 + ", withdrawn " + count(result, old) + ", not known " + count(result, unknown)
                 + ", no known problem " + count(result, rest));

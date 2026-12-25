@@ -4,6 +4,7 @@ import io.cryptoatlas.collector.bytecode.BytecodeCollector;
 import io.cryptoatlas.collector.config.ConfigCollector;
 import io.cryptoatlas.collector.java.JavaCollector;
 import io.cryptoatlas.collector.java.LocalLibraries;
+import io.cryptoatlas.collector.script.ScriptCollector;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.Coverage;
 import io.cryptoatlas.core.model.Finding;
@@ -36,7 +37,7 @@ import java.util.stream.Stream;
  */
 public final class Benchmark {
 
-    private static final Pattern MARKER = Pattern.compile("// (AK\\d+)");
+    private static final Pattern MARKER = Pattern.compile("(?://|#) (AK\\d+)");
 
     record Item(String id, String algorithm, boolean test) implements Comparable<Item> {
         @Override
@@ -112,7 +113,11 @@ public final class Benchmark {
     }
 
     static Score score(Path folder, List<Path> jars) throws IOException {
-        ScanResult result = new JavaCollector(jars, message -> { }).scan(folder, "benchmark");
+        ScanResult java = new JavaCollector(jars, message -> { }).scan(folder, "benchmark");
+        ScriptCollector.Result scripts = new ScriptCollector(message -> { }).scan(folder);
+        List<Finding> all = new ArrayList<>(java.findings());
+        all.addAll(scripts.findings());
+        ScanResult result = java.withFindings(all);
         Map<String, String> markers = markers(folder);
         Set<Item> expected = new TreeSet<>();
         Map<String, String> certainty = new HashMap<>();
@@ -222,7 +227,7 @@ public final class Benchmark {
         Map<String, String> markers = new HashMap<>();
         List<Path> files;
         try (Stream<Path> all = Files.walk(folder)) {
-            files = all.filter(p -> p.toString().endsWith(".java")).toList();
+            files = all.filter(p -> p.toString().matches(".*\\.(java|py|[mc]?[jt]sx?)")).toList();
         }
         for (Path file : files) {
             List<String> lines = Files.readAllLines(file);

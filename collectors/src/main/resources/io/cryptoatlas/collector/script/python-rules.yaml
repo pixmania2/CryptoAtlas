@@ -1,0 +1,166 @@
+# What counts as cryptography in Python code. docs/engine.md explains the format.
+#
+# call      the function or class, with its full import path; (a|b) stands for either, "*." for a method of any object
+# scheme    how to read the algorithm name
+# name      where the call gives it: an argument's position or keyword, and a member of it after a dot; | separates choices
+# value     a fixed name, when the call implies one
+# default   what the library uses when the call gives no name
+# part      only describes another call; reported alone when no other call uses it, or never when "silent"
+
+calls:
+  # The standard library
+  - {id: py-hashlib, call: "hashlib.(md5|sha1|sha224|sha256|sha384|sha512|sha3_224|sha3_256|sha3_384|sha3_512|shake_128|shake_256|blake2b|blake2s)", value: $name, scheme: openSslDigest, part: true}
+  - {id: py-hashlib, call: hashlib.new, name: 0|name, scheme: openSslDigest, part: true}
+  - {id: py-hashlib, call: "hashlib.[]", name: "0", scheme: openSslDigest, part: true}
+  - {id: py-hashlib, call: hashlib.file_digest, name: 1|digest, scheme: openSslDigest}
+  - {id: py-hashlib, call: hashlib.pbkdf2_hmac, name: 0|hash_name, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: py-hashlib, call: hashlib.scrypt, value: scrypt, scheme: password}
+  - {id: py-hashlib-old, call: "(md5.new|md5.md5)", value: MD5, scheme: digest, part: true}
+  - {id: py-hashlib-old, call: "(sha.new|sha.sha)", value: SHA-1, scheme: digest, part: true}
+  - {id: py-hmac, call: "hmac.(new|HMAC)", name: 2|digestmod, default: MD5, scheme: mac, template: "Hmac{}"}
+  - {id: py-hmac, call: hmac.digest, name: 2|digest, scheme: mac, template: "Hmac{}"}
+  - {id: py-crypt, call: crypt.crypt, value: crypt, scheme: password}
+  # TLS in the standard library
+  - {id: py-ssl, call: ssl.SSLContext, name: 0|protocol, default: TLS, scheme: sslVersion}
+  - {id: py-ssl, call: "ssl.(create_default_context|_create_unverified_context|_create_default_https_context)", value: TLS, scheme: sslVersion}
+  - {id: py-ssl, call: ssl.wrap_socket, name: ssl_version, default: TLS, scheme: sslVersion}
+  - {id: py-ssl-suites, call: "(ssl.wrap_socket|urllib3.util.ssl_.create_urllib3_context|urllib3.util.create_urllib3_context)", name: ciphers, scheme: cipherList, quiet: true}
+  - {id: py-ssl-version, call: "*.minimum_version=", name: "0", scheme: sslVersion, quiet: true}
+  - {id: py-ssl-version, call: "*.maximum_version=", name: "0", scheme: sslVersion, quiet: true}
+  - {id: py-ssl-suites, call: "*.set_ciphers", name: "0", scheme: cipherList, quiet: true}
+  - {id: py-ssl-group, call: "*.set_ecdh_curve", name: "0", scheme: tlsGroup, quiet: true}
+  - {id: py-openssl, call: OpenSSL.SSL.Context, name: 0|method, scheme: sslVersion}
+  - {id: py-openssl, call: "*.set_cipher_list", name: "0", scheme: cipherList, quiet: true}
+  - {id: py-openssl, call: "OpenSSL.crypto.PKey().generate_key", name: 0|type, size: 1|bits, scheme: publicKey}
+  - {id: py-openssl, call: "OpenSSL.crypto.X509().sign", name: 1|digest, scheme: openSslSignature}
+  - {id: py-openssl, call: "OpenSSL.crypto.X509Req().sign", name: 1|digest, scheme: openSslSignature}
+  - {id: py-openssl, call: OpenSSL.crypto.sign, name: 2|digest, scheme: openSslSignature}
+  # cryptography: hashes, MACs and key derivation
+  - {id: py-cryptography-hash, call: cryptography.hazmat.primitives.hashes.Hash, name: 0|algorithm, scheme: openSslDigest}
+  - {id: py-cryptography-hash, call: "cryptography.hazmat.primitives.hashes.(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA512_224|SHA512_256|SHA3_224|SHA3_256|SHA3_384|SHA3_512|SHAKE128|SHAKE256|BLAKE2b|BLAKE2s|SM3)", value: $name, scheme: openSslDigest, part: true}
+  - {id: py-cryptography-mac, call: cryptography.hazmat.primitives.hmac.HMAC, name: 1|algorithm, scheme: mac, template: "Hmac{}"}
+  - {id: py-cryptography-mac, call: cryptography.hazmat.primitives.cmac.CMAC, value: CMAC, scheme: mac}
+  - {id: py-cryptography-mac, call: cryptography.hazmat.primitives.poly1305.Poly1305, value: Poly1305, scheme: mac}
+  - {id: py-cryptography-kdf, call: cryptography.hazmat.primitives.kdf.pbkdf2.PBKDF2HMAC, name: 0|algorithm, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.hkdf.(HKDF|HKDFExpand)", name: 0|algorithm, scheme: kdf, template: "HKDF-{}"}
+  - {id: py-cryptography-kdf, call: cryptography.hazmat.primitives.kdf.scrypt.Scrypt, value: scrypt, scheme: password}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.argon2.(Argon2id|Argon2i|Argon2d)", value: Argon2, scheme: password}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.x963kdf.X963KDF", value: X963KDF, digest: 0|algorithm, scheme: password}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.concatkdf.(ConcatKDFHash|ConcatKDFHMAC)", value: ConcatKDF, digest: 0|algorithm, scheme: password}
+  # cryptography: encryption
+  - {id: py-cryptography-cipher, call: "cryptography.hazmat.primitives.ciphers.(Cipher|base.Cipher)", name: 0|algorithm, mode: 1|mode, scheme: blockCipher}
+  - {id: py-cryptography-cipher, call: "cryptography.hazmat.(primitives|decrepit).ciphers.algorithms.(AES|AES128|AES256|ARC4|Blowfish|CAST5|IDEA|SEED|SM4|Camellia|TripleDES|ChaCha20|RC2)", value: $name, scheme: blockCipher, part: true}
+  - {id: py-cryptography-cipher, call: "cryptography.hazmat.(primitives|decrepit).ciphers.modes.(ECB|CBC|CTR|CFB|CFB8|OFB|GCM|XTS)", value: $name, scheme: blockCipher, part: silent}
+  - {id: py-cryptography-aead, call: cryptography.hazmat.primitives.ciphers.aead.AESGCM, value: AES/GCM/NoPadding, scheme: cipher}
+  - {id: py-cryptography-aead, call: cryptography.hazmat.primitives.ciphers.aead.AESGCM.generate_key, value: AES/GCM/NoPadding, size: 0|bit_length, scheme: cipher}
+  - {id: py-cryptography-aead, call: cryptography.hazmat.primitives.ciphers.aead.AESCCM, value: AES/CCM/NoPadding, scheme: cipher}
+  - {id: py-cryptography-aead, call: cryptography.hazmat.primitives.ciphers.aead.AESGCMSIV, value: AES/GCM/NoPadding, scheme: cipher}
+  - {id: py-cryptography-aead, call: "cryptography.hazmat.primitives.ciphers.aead.(AESSIV|AESOCB3)", value: aes-siv, scheme: openSslCipher}
+  - {id: py-cryptography-aead, call: "cryptography.hazmat.primitives.ciphers.aead.ChaCha20Poly1305", value: ChaCha20-Poly1305, scheme: cipher}
+  - {id: py-cryptography-fernet, call: "cryptography.fernet.Fernet", value: AES-128/CBC/PKCS7Padding, scheme: cipher}
+  - {id: py-cryptography-wrap, call: "cryptography.hazmat.primitives.keywrap.(aes_key_wrap|aes_key_unwrap|aes_key_wrap_with_padding|aes_key_unwrap_with_padding)", value: AESWrap, scheme: cipher}
+  # cryptography: public keys
+  - {id: py-cryptography-key, call: cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key, value: RSA, size: 1|key_size, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.rsa.(RSAPublicNumbers|RSAPrivateNumbers)", value: RSA, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.dsa.(generate_private_key|generate_parameters)", value: DSA, size: 0|key_size, scheme: publicKey}
+  - {id: py-cryptography-key, call: cryptography.hazmat.primitives.asymmetric.dh.generate_parameters, value: DH, size: 1|key_size, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.ec.(generate_private_key|derive_private_key)", value: EC, curve: 0|1|curve, scheme: publicKey}
+  - {id: py-cryptography-curve, call: "cryptography.hazmat.primitives.asymmetric.ec.(SECP192R1|SECP224R1|SECP256R1|SECP384R1|SECP521R1|SECP256K1|BrainpoolP256R1|BrainpoolP384R1|BrainpoolP512R1)", value: $name, scheme: tlsGroup, part: silent}
+  - {id: py-cryptography-ecdh, call: cryptography.hazmat.primitives.asymmetric.ec.ECDH, value: ECDH, scheme: keyAgreement}
+  - {id: py-cryptography-sign, call: cryptography.hazmat.primitives.asymmetric.ec.ECDSA, name: 0|algorithm, scheme: signature, template: "{}withECDSA"}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.x25519.(X25519PrivateKey.generate|X25519PrivateKey.from_private_bytes|X25519PublicKey.from_public_bytes)", value: X25519, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.x448.(X448PrivateKey.generate|X448PrivateKey.from_private_bytes|X448PublicKey.from_public_bytes)", value: X448, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.ed25519.(Ed25519PrivateKey.generate|Ed25519PrivateKey.from_private_bytes|Ed25519PublicKey.from_public_bytes)", value: Ed25519, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.ed448.(Ed448PrivateKey.generate|Ed448PrivateKey.from_private_bytes|Ed448PublicKey.from_public_bytes)", value: Ed448, scheme: publicKey}
+  - {id: py-cryptography-pq, call: "cryptography.hazmat.primitives.asymmetric.mlkem.(MLKEM768PrivateKey.generate|MLKEM768PrivateKey.from_seed_bytes)", value: ML-KEM-768, scheme: kem}
+  - {id: py-cryptography-pq, call: "cryptography.hazmat.primitives.asymmetric.mlkem.(MLKEM1024PrivateKey.generate|MLKEM1024PrivateKey.from_seed_bytes)", value: ML-KEM-1024, scheme: kem}
+  - {id: py-cryptography-pq, call: "cryptography.hazmat.primitives.asymmetric.mldsa.(MLDSA44PrivateKey.generate|MLDSA44PrivateKey.from_seed_bytes)", value: ML-DSA-44, scheme: signature}
+  - {id: py-cryptography-pq, call: "cryptography.hazmat.primitives.asymmetric.mldsa.(MLDSA65PrivateKey.generate|MLDSA65PrivateKey.from_seed_bytes)", value: ML-DSA-65, scheme: signature}
+  - {id: py-cryptography-pq, call: "cryptography.hazmat.primitives.asymmetric.mldsa.(MLDSA87PrivateKey.generate|MLDSA87PrivateKey.from_seed_bytes)", value: ML-DSA-87, scheme: signature}
+  - {id: py-cryptography-sign, call: "*.sign", name: 1|padding, digest: 2|algorithm, scheme: rsaSignature, when: 1|padding, is: cryptography.hazmat.primitives.asymmetric.padding.}
+  - {id: py-cryptography-sign, call: "*.verify", name: 2|padding, digest: 3|algorithm, scheme: rsaSignature, when: 2|padding, is: cryptography.hazmat.primitives.asymmetric.padding.}
+  - {id: py-cryptography-encrypt, call: "*.encrypt", name: 1|padding, scheme: rsaEncryption, when: 1|padding, is: cryptography.hazmat.primitives.asymmetric.padding.}
+  - {id: py-cryptography-encrypt, call: "*.decrypt", name: 1|padding, scheme: rsaEncryption, when: 1|padding, is: cryptography.hazmat.primitives.asymmetric.padding.}
+  - {id: py-cryptography-sign, call: "cryptography.hazmat.primitives.asymmetric.padding.(PSS|PKCS1v15)", value: $name, scheme: rsaSignature, part: true}
+  - {id: py-cryptography-encrypt, call: "cryptography.hazmat.primitives.asymmetric.padding.OAEP", value: OAEP, uses: 1|algorithm, scheme: rsaEncryption, part: true}
+  - {id: py-cryptography-mgf, call: "cryptography.hazmat.primitives.asymmetric.padding.MGF1", name: 0|algorithm, scheme: openSslDigest, part: silent}
+  - {id: py-cryptography-x509, call: "cryptography.x509.(CertificateBuilder|CertificateSigningRequestBuilder|CertificateRevocationListBuilder)().sign", name: 1|algorithm, scheme: openSslSignature}
+  # PyCryptodome and the older PyCrypto
+  - {id: py-pycryptodome-hash, call: "Crypto.Hash.(MD2|MD4|MD5|SHA|SHA1|SHA224|SHA256|SHA384|SHA3_224|SHA3_256|SHA3_384|SHA3_512|SHAKE128|SHAKE256|BLAKE2b|BLAKE2s|RIPEMD|RIPEMD160).new", value: $owner, scheme: openSslDigest, part: true}
+  - {id: py-pycryptodome-hash, call: "Crypto.Hash.(MD2|MD4|MD5|SHA|SHA1|SHA224|SHA256|SHA384|SHA512|RIPEMD)", value: $name, scheme: openSslDigest, part: silent}
+  - {id: py-pycryptodome-hash, call: Crypto.Hash.SHA512.new, value: SHA512, scheme: openSslDigest, part: true}
+  - {id: py-pycryptodome-hash, call: "Crypto.Hash.keccak.new", value: Keccak, scheme: digest, part: true}
+  - {id: py-pycryptodome-mac, call: Crypto.Hash.HMAC.new, name: 2|digestmod, default: MD5, scheme: mac, template: "Hmac{}"}
+  - {id: py-pycryptodome-mac, call: Crypto.Hash.CMAC.new, value: CMAC, scheme: mac}
+  - {id: py-pycryptodome-mac, call: Crypto.Hash.Poly1305.new, value: Poly1305, scheme: mac}
+  - {id: py-pycryptodome-cipher, call: "Crypto.Cipher.(AES|DES|DES3|ARC2|Blowfish|CAST|ARC4|ChaCha20|ChaCha20_Poly1305|Salsa20).new", value: $owner, mode: 1|mode, scheme: pyCipher}
+  - {id: py-pycryptodome-encrypt, call: "Crypto.Cipher.PKCS1_OAEP.new", value: OAEP, scheme: rsaEncryption}
+  - {id: py-pycryptodome-encrypt, call: "Crypto.Cipher.PKCS1_v1_5.new", value: PKCS1v15, scheme: rsaEncryption}
+  - {id: py-pycryptodome-key, call: "Crypto.PublicKey.RSA.generate", value: RSA, size: 0|bits, scheme: publicKey}
+  - {id: py-pycryptodome-key, call: "Crypto.PublicKey.RSA.(construct|import_key|importKey)", value: RSA, scheme: publicKey}
+  - {id: py-pycryptodome-key, call: "Crypto.PublicKey.DSA.(generate|import_key|importKey|construct)", value: DSA, size: 0|bits, scheme: publicKey}
+  - {id: py-pycryptodome-key, call: "Crypto.PublicKey.ElGamal.(generate|construct)", value: ElGamal, size: 0|bits, scheme: publicKey}
+  - {id: py-pycryptodome-key, call: "Crypto.PublicKey.ECC.(generate|import_key)", value: EC, curve: curve, scheme: publicKey}
+  - {id: py-pycryptodome-sign, call: "Crypto.Signature.(PKCS1_v1_5|pkcs1_15).new", value: PKCS1v15, scheme: rsaSignature}
+  - {id: py-pycryptodome-sign, call: "Crypto.Signature.(PKCS1_PSS|pss).new", value: PSS, scheme: rsaSignature}
+  - {id: py-pycryptodome-sign, call: Crypto.Signature.DSS.new, value: ECDSA, scheme: publicKey}
+  - {id: py-pycryptodome-sign, call: Crypto.Signature.eddsa.new, value: EdDSA, scheme: signature}
+  - {id: py-pycryptodome-kdf, call: Crypto.Protocol.KDF.PBKDF2, name: hmac_hash_module, default: SHA1, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: py-pycryptodome-kdf, call: Crypto.Protocol.KDF.PBKDF1, value: PBKDF1, scheme: password}
+  - {id: py-pycryptodome-kdf, call: "Crypto.Protocol.KDF.scrypt", value: scrypt, scheme: password}
+  - {id: py-pycryptodome-kdf, call: "Crypto.Protocol.KDF.bcrypt", value: bcrypt, scheme: password}
+  - {id: py-pycryptodome-kdf, call: Crypto.Protocol.KDF.HKDF, name: 3|hashmod, scheme: kdf, template: "HKDF-{}"}
+  # Tokens
+  - {id: py-jwt, call: "jwt.(encode|api_jwt.encode)", name: 2|algorithm, default: HS256, scheme: jose}
+  - {id: py-jwt, call: "jwt.(decode|api_jwt.decode)", name: 2|algorithms, scheme: jose}
+  - {id: py-jose, call: "jose.(jwt|jws).(encode|sign)", name: algorithm|2, default: HS256, scheme: jose}
+  - {id: py-jose, call: "jose.(jwt|jws).(decode|verify)", name: algorithms|2, scheme: jose}
+  - {id: py-jose, call: "jose.jwe.encrypt", name: algorithm|3, default: RSA-OAEP, scheme: jose}
+  - {id: py-authlib, call: "(authlib.jose.jwt.encode|joserfc.jwt.encode)", name: 0.alg|header.alg, scheme: jose}
+  - {id: py-jwcrypto, call: "jwcrypto.jwk.JWK.generate", name: kty, size: size, curve: crv, scheme: jwk}
+  - {id: py-jwcrypto, call: "(jwcrypto.jwt.JWT|jwcrypto.jwe.JWE)", name: header.alg|protected.alg, scheme: jose, quiet: true}
+  # Passwords
+  - {id: py-bcrypt, call: "bcrypt.(hashpw|checkpw)", value: bcrypt, scheme: password}
+  - {id: py-bcrypt, call: "bcrypt.kdf", value: bcrypt, scheme: password}
+  - {id: py-argon2, call: "(argon2.PasswordHasher|argon2.low_level.hash_secret|argon2.low_level.hash_secret_raw|argon2.hash_password)", value: Argon2, scheme: password}
+  - {id: py-scrypt, call: "scrypt.(hash|encrypt)", value: scrypt, scheme: password}
+  - {id: py-passlib, call: "passlib.hash.(md5_crypt|sha1_crypt|sha256_crypt|sha512_crypt|bcrypt|bcrypt_sha256|argon2|scrypt|des_crypt|ldap_md5|ldap_salted_md5|ldap_sha1|ldap_salted_sha1|apr_md5_crypt|lmhash|nthash|mysql41|pbkdf2_sha1|pbkdf2_sha256|pbkdf2_sha512).(hash|encrypt|verify|using)", value: $owner, scheme: passlib}
+  - {id: py-passlib, call: passlib.context.CryptContext, name: 0|schemes, scheme: passlib}
+  - {id: py-werkzeug, call: werkzeug.security.generate_password_hash, name: 1|method, default: scrypt, scheme: werkzeug}
+  - {id: py-django, call: django.utils.crypto.salted_hmac, name: algorithm, default: SHA1, scheme: mac, template: "Hmac{}"}
+  - {id: py-itsdangerous, call: "itsdangerous.(Signer|TimestampSigner|Serializer|TimedSerializer|URLSafeSerializer|URLSafeTimedSerializer)", name: digest_method|signer_kwargs.digest_method, default: SHA1, scheme: mac, template: "Hmac{}"}
+  # Other libraries
+  - {id: py-nacl, call: "nacl.signing.(SigningKey|SigningKey.generate|VerifyKey)", value: Ed25519, scheme: publicKey}
+  - {id: py-nacl, call: "nacl.public.(PrivateKey|PrivateKey.generate|Box|SealedBox)", value: X25519, scheme: publicKey}
+  - {id: py-nacl, call: "nacl.secret.SecretBox", value: Salsa20, scheme: cipher}
+  - {id: py-nacl, call: "nacl.secret.Aead", value: ChaCha20-Poly1305, scheme: cipher}
+  - {id: py-nacl, call: "nacl.hash.(sha256|sha512|blake2b)", value: $name, scheme: openSslDigest}
+  - {id: py-rsa, call: rsa.newkeys, value: RSA, size: 0|nbits, scheme: publicKey}
+  - {id: py-rsa, call: "rsa.(encrypt|decrypt)", value: PKCS1v15, scheme: rsaEncryption}
+  - {id: py-rsa, call: "rsa.sign", value: PKCS1v15, digest: 2|hash_method, scheme: rsaSignature}
+  - {id: py-ecdsa, call: "ecdsa.(SigningKey.generate|SigningKey.from_string|SigningKey.from_secret_exponent|VerifyingKey.from_string)", value: ECDSA, curve: curve, scheme: publicKey}
+  - {id: py-ecdsa-curve, call: "ecdsa.(NIST192p|NIST224p|NIST256p|NIST384p|NIST521p|SECP256k1|Ed25519|Ed448|curves.NIST256p|curves.SECP256k1)", value: $name, scheme: tlsGroup, part: silent}
+  - {id: py-coincurve, call: "coincurve.(PrivateKey|PublicKey)", value: ECDSA, scheme: publicKey}
+  - {id: py-paramiko, call: "paramiko.RSAKey.(generate|from_private_key_file|from_private_key)", value: RSA, size: 0|bits, scheme: publicKey}
+  - {id: py-paramiko, call: "paramiko.DSSKey.(generate|from_private_key_file|from_private_key)", value: DSA, size: 0|bits, scheme: publicKey}
+  - {id: py-paramiko, call: "paramiko.ECDSAKey.(generate|from_private_key_file|from_private_key)", value: ECDSA, scheme: publicKey}
+  - {id: py-paramiko, call: "paramiko.Ed25519Key.(from_private_key_file|from_private_key)", value: Ed25519, scheme: publicKey}
+  - {id: py-pydes, call: "pyDes.des", value: DES, mode: 1|mode, scheme: blockCipher}
+  - {id: py-pydes, call: "pyDes.triple_des", value: 3DES, mode: 1|mode, scheme: blockCipher}
+  - {id: py-m2crypto, call: "M2Crypto.RSA.gen_key", value: RSA, size: "0", scheme: publicKey}
+  - {id: py-m2crypto, call: "M2Crypto.EVP.Cipher", name: 0|alg, scheme: openSslCipher}
+  - {id: py-m2crypto, call: "M2Crypto.EVP.MessageDigest", name: 0|algo, scheme: openSslDigest}
+  - {id: py-oqs, call: "oqs.KeyEncapsulation", name: 0|alg_name, scheme: kem}
+  - {id: py-oqs, call: "oqs.Signature", name: 0|alg_name, scheme: signature}
+  - {id: py-pyaes, call: "pyaes.(AESModeOfOperationECB)", value: AES/ECB/NoPadding, scheme: cipher}
+  - {id: py-pyaes, call: "pyaes.(AESModeOfOperationCBC)", value: AES/CBC/NoPadding, scheme: cipher}
+  - {id: py-pyaes, call: "pyaes.(AESModeOfOperationCTR)", value: AES/CTR/NoPadding, scheme: cipher}
+
+constants:
+  - {id: py-ssl, constant: "ssl.(PROTOCOL_SSLv2|PROTOCOL_SSLv3|PROTOCOL_SSLv23|PROTOCOL_TLS|PROTOCOL_TLS_CLIENT|PROTOCOL_TLS_SERVER|PROTOCOL_TLSv1|PROTOCOL_TLSv1_1|PROTOCOL_TLSv1_2)", value: $name, scheme: sslVersion, part: true}
+  - {id: py-ssl-version, constant: "ssl.TLSVersion.(SSLv3|TLSv1|TLSv1_1|TLSv1_2|TLSv1_3)", value: $name, scheme: sslVersion, part: true}
+  - {id: py-openssl, constant: "OpenSSL.SSL.(SSLv2_METHOD|SSLv3_METHOD|SSLv23_METHOD|TLSv1_METHOD|TLSv1_1_METHOD|TLSv1_2_METHOD|TLS_METHOD|TLS_CLIENT_METHOD|TLS_SERVER_METHOD)", value: $name, scheme: sslVersion, part: silent}
+  - {id: py-openssl, constant: OpenSSL.crypto.TYPE_RSA, value: RSA, scheme: publicKey, part: silent}
+  - {id: py-openssl, constant: OpenSSL.crypto.TYPE_DSA, value: DSA, scheme: publicKey, part: silent}
+  - {id: py-pycryptodome-mode, constant: "Crypto.Cipher.(AES|DES|DES3|ARC2|Blowfish|CAST|blockalgo).(MODE_ECB|MODE_CBC|MODE_CFB|MODE_OFB|MODE_CTR|MODE_GCM|MODE_CCM|MODE_EAX|MODE_SIV|MODE_OCB|MODE_OPENPGP)", value: $name, scheme: blockCipher, part: silent}
+  - {id: py-pydes, constant: "pyDes.(ECB|CBC)", value: $name, scheme: blockCipher, part: silent}

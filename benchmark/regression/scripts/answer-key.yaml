@@ -1,0 +1,77 @@
+# Written by reading the code, before the scanner had seen any of it. See lab/answer-key.yaml for the format.
+
+AK001: {algorithms: [SHA-256, SHA3-256], test: [SHA-224]}
+AK002: {algorithms: [MD5]}
+AK003: {algorithms: [MD5]}
+AK010: {algorithms: [scrypt]}
+AK011: {algorithms: [AES-256-GCM]}
+AK012: {algorithms: [AES-256-CBC, AES-256-GCM]}
+AK020: {algorithms: [RSASSA-PKCS1-SHA-256]}
+AK021: {algorithms: [HMAC-SHA-256]}
+AK022: {algorithms: [RSASSA-PKCS1-SHA-256, HMAC-SHA-256]}
+AK023: {algorithms: [ECDSA-P-256-SHA-256]}
+AK024: {algorithms: [EdDSA]}
+AK030: {algorithms: [PBKDF2-SHA-512], certainty: partial}
+AK031: {algorithms: [PBKDF2-SHA-1]}
+AK032: {algorithms: [bcrypt]}
+AK040: {algorithms: [TLS-1.2]}
+AK041: {algorithms: [TLS-1.1]}
+AK050: {algorithms: [SHA-1]}
+AK051: {algorithms: [RSASSA-PKCS1-2048-SHA-256]}
+AK052: {algorithms: [PBKDF2]}
+AK053: {algorithms: [PBKDF2-SHA-512, AES-256-GCM]}
+AK054: {algorithms: [ECDH-P-384]}
+AK055: {algorithms: [ECDH]}
+AK060: {algorithms: [EC-secp256k1]}
+AK061: {algorithms: [AES-CBC]}
+AK062: {algorithms: [3DES-ECB]}
+AK063: {algorithms: [HMAC-SHA-256]}
+AK064: {algorithms: [SHA-1]}
+AK065: {algorithms: [RSA-1024]}
+AK066: {algorithms: [SHA-1]}
+AK067: {algorithms: [RSA-512]}
+AK070: {algorithms: [HMAC-SHA-256, HMAC-SHA-1]}
+AK071: {algorithms: [RSA/ECDSA-SHA-512]}
+AK072: {algorithms: [RSAES-OAEP]}
+AK073: {algorithms: [ECDH-P-256, ECDH-P-521]}
+AK074: {algorithms: [FFDH-2048]}
+AK080: {test: [RIPEMD]}
+AK100: {algorithms: [SHA-256, MD5, SHA3-512]}
+AK101: {algorithms: [MD5]}
+AK102: {algorithms: [SHA-256]}
+AK103: {algorithms: [HMAC-SHA-1], test: [HMAC-SHA-224], certainty: partial}
+AK104: {algorithms: [HMAC-SHA-512]}
+AK105: {algorithms: [SHA-1]}
+AK106: {algorithms: [SHA-384]}
+AK110: {algorithms: [AES-CBC]}
+AK111: {algorithms: [3DES-ECB]}
+AK112: {algorithms: [AES-GCM]}
+AK113: {algorithms: [ChaCha20]}
+AK114: {algorithms: [RSA-3072]}
+AK115: {algorithms: [EC-P-384]}
+AK116: {algorithms: [ECDH-X25519]}
+AK117: {algorithms: [HKDF-SHA-256]}
+AK118: {algorithms: [PBKDF2-SHA-1]}
+AK119: {algorithms: [AES-128-CBC]}
+AK120: {algorithms: [RSASSA-PSS-SHA-256]}
+AK121: {algorithms: [RSASSA-PKCS1-SHA-1]}
+AK122: {algorithms: [ECDSA-SHA-384]}
+AK123: {algorithms: [RSAES-OAEP]}
+AK124: {algorithms: [EdDSA-Ed25519]}
+AK130: {algorithms: [AES-ECB]}
+AK131: {algorithms: [AES-CBC]}
+AK132: {algorithms: [DES-CBC], certainty: partial} # changed after the first score: any caller may choose the mode
+AK133: {algorithms: [RC4]}
+AK134: {algorithms: [RSA-1024]}
+AK135: {algorithms: [SHA-256]}
+AK136: {algorithms: [RSASSA-PKCS1]}
+AK137: {algorithms: [SHA-1]}
+AK138: {algorithms: [RSAES-OAEP]}
+AK139: {algorithms: [TLS]}
+AK140: {algorithms: [TLS-1.0]}
+AK141: {algorithms: [RSAES-PKCS1, AES-256-CBC]}
+AK150: {algorithms: [bcrypt, SHA-256]}
+AK151: {algorithms: [HMAC-SHA-384], certainty: partial}
+AK152: {algorithms: [ECDSA-P-521-SHA-512]}
+AK153: {algorithms: [MD5]}
+AK160: {test: [MD4]}

@@ -73,4 +73,16 @@ public sealed interface Expr {
 
     record Unknown(String reason, int line) implements Expr {
     }
+
+    /** An object literal or dictionary: values under names, in the order they are written. */
+    record Dict(List<Member> members, int line) implements Expr {
+    }
+
+    /** @param key null when {@code value} is another dictionary whose members are copied in */
+    record Member(Expr key, Expr value) {
+    }
+
+    /** An argument passed by name, as in {@code sign(data, algorithm="RS256")}. */
+    record Named(String name, Expr value, int line) implements Expr {
+    }
 }
