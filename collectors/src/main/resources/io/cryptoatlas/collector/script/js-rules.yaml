@@ -110,6 +110,7 @@ calls:
   - {id: js-noble-curve, call: "@noble/(secp256k1).(sign|verify|getPublicKey|signAsync|getSharedSecret)", value: secp256k1, scheme: ecdsaCurve}
   - {id: js-noble-pq, call: "@noble/post-quantum/ml-kem.ml_kem(512|768|1024).(keygen|encapsulate|decapsulate)", value: $owner, scheme: noblePq}
   - {id: js-noble-pq, call: "@noble/post-quantum/ml-dsa.ml_dsa(44|65|87).(keygen|sign|verify)", value: $owner, scheme: noblePq}
+  - {id: js-noble-pq, call: "@noble/post-quantum/slh-dsa.(slh_dsa_sha2_128f|slh_dsa_sha2_128s|slh_dsa_sha2_192f|slh_dsa_sha2_192s|slh_dsa_sha2_256f|slh_dsa_sha2_256s|slh_dsa_shake_128f|slh_dsa_shake_128s|slh_dsa_shake_192f|slh_dsa_shake_192s|slh_dsa_shake_256f|slh_dsa_shake_256s).(keygen|sign|verify)", value: SLH-DSA, scheme: signature}
   - {id: js-noble-cipher, call: "@noble/ciphers/(aes|webcrypto).(gcm|cbc|ctr|ecb|siv)", value: $name, scheme: aesMode}
   - {id: js-noble-cipher, call: "@noble/ciphers/chacha.(chacha20poly1305|xchacha20poly1305)", value: ChaCha20-Poly1305, scheme: cipher}
   # Curves and other public key packages
@@ -135,6 +136,7 @@ calls:
   - {id: js-sjcl, call: "sjcl.(encrypt|decrypt)", value: AES/CCM/NoPadding, scheme: cipher}
   - {id: js-sjcl, call: "sjcl.hash.(sha1|sha256|sha512|ripemd160).hash", value: $owner, scheme: openSslDigest}
   - {id: js-sjcl, call: "sjcl.misc.pbkdf2", value: PBKDF2WithHmacSHA256, scheme: secretKeyFactory}
+  - {id: js-pulumi-key, call: "@pulumi/tls.PrivateKey", name: 1.algorithm, size: 1.rsaBits, curve: 1.ecdsaCurve, scheme: publicKey}
   - {id: js-openpgp, call: "openpgp.generateKey", name: 0.type, size: 0.rsaBits, curve: 0.curve, default: ecc, scheme: openPgp}
   - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.kex, scheme: ssh, quiet: true}
   - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.cipher, scheme: ssh, quiet: true}

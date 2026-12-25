@@ -207,7 +207,11 @@ final class ScriptFinder {
         Result all = Result.NOTHING;
         for (Traced t : object.values()) {
             switch (t.value()) {
-                case Entries e -> all = all.or(Evaluator.member(e, name));
+                case Entries e -> {
+                    Result member = Evaluator.member(e, name);
+                    all = all.or(new Result(member.values().stream().map(v -> new Traced(v.value(), join(v.trail(), t.trail()), v.test() || t.test()))
+                            .toList(), member.open(), member.why()));
+                }
                 case Const c -> {
                 }
                 default -> all = all.opened("an object this version cannot read");
@@ -306,7 +310,11 @@ final class ScriptFinder {
         if (names.names.isEmpty()) {
             if (!rule.quiet()) {
                 String why = names.why != null ? names.why : "an object this version cannot read";
-                add(match, AlgorithmNames.unknown(null), null, Resolution.UNRESOLVED, List.of(new Step("depends on " + why, location(match))), false);
+                List<Step> trail = List.of(new Step("depends on " + why, location(match)));
+                // hmac.new(key, text, chosen) is an HMAC, whatever the hash turns out to be
+                Algorithm kind = rule.template() == null ? AlgorithmNames.unknown(null) : algorithms(rule, "").getFirst().withDigest(null);
+                boolean known = kind.primitive() != Primitive.UNKNOWN;
+                add(match, kind, null, known ? Resolution.PARTIAL : Resolution.UNRESOLVED, trail, false);
             }
             return;
         }

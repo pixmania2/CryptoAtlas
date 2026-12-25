@@ -47,6 +47,8 @@ calls:
   - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.argon2.(Argon2id|Argon2i|Argon2d)", value: Argon2, scheme: password}
   - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.x963kdf.X963KDF", value: X963KDF, digest: 0|algorithm, scheme: password}
   - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.concatkdf.(ConcatKDFHash|ConcatKDFHMAC)", value: ConcatKDF, digest: 0|algorithm, scheme: password}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.kbkdf.KBKDFHMAC", name: 0|algorithm, scheme: mac, template: "Hmac{}"}
+  - {id: py-cryptography-kdf, call: "cryptography.hazmat.primitives.kdf.kbkdf.KBKDFCMAC", value: CMAC, scheme: mac}
   # cryptography: encryption
   - {id: py-cryptography-cipher, call: "cryptography.hazmat.primitives.ciphers.(Cipher|base.Cipher)", name: 0|algorithm, mode: 1|mode, scheme: blockCipher}
   - {id: py-cryptography-cipher, call: "cryptography.hazmat.(primitives|decrepit).ciphers.algorithms.(AES|AES128|AES256|ARC4|Blowfish|CAST5|IDEA|SEED|SM4|Camellia|TripleDES|ChaCha20|RC2)", value: $name, scheme: blockCipher, part: true}
@@ -64,6 +66,8 @@ calls:
   - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.rsa.(RSAPublicNumbers|RSAPrivateNumbers)", value: RSA, scheme: publicKey}
   - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.dsa.(generate_private_key|generate_parameters)", value: DSA, size: 0|key_size, scheme: publicKey}
   - {id: py-cryptography-key, call: cryptography.hazmat.primitives.asymmetric.dh.generate_parameters, value: DH, size: 1|key_size, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.dh.(DHParameterNumbers|DHPublicNumbers|DHPrivateNumbers)", value: DH, scheme: publicKey}
+  - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.dsa.(DSAParameterNumbers|DSAPublicNumbers|DSAPrivateNumbers)", value: DSA, scheme: publicKey}
   - {id: py-cryptography-key, call: "cryptography.hazmat.primitives.asymmetric.ec.(generate_private_key|derive_private_key)", value: EC, curve: 0|1|curve, scheme: publicKey}
   - {id: py-cryptography-curve, call: "cryptography.hazmat.primitives.asymmetric.ec.(SECP192R1|SECP224R1|SECP256R1|SECP384R1|SECP521R1|SECP256K1|BrainpoolP256R1|BrainpoolP384R1|BrainpoolP512R1)", value: $name, scheme: tlsGroup, part: silent}
   - {id: py-cryptography-ecdh, call: cryptography.hazmat.primitives.asymmetric.ec.ECDH, value: ECDH, scheme: keyAgreement}
@@ -91,6 +95,11 @@ calls:
   - {id: py-pycryptodome-hash, call: Crypto.Hash.SHA512.new, value: SHA512, scheme: openSslDigest, part: true}
   - {id: py-pycryptodome-hash, call: "Crypto.Hash.keccak.new", value: Keccak, scheme: digest, part: true}
   - {id: py-pycryptodome-mac, call: Crypto.Hash.HMAC.new, name: 2|digestmod, default: MD5, scheme: mac, template: "Hmac{}"}
+  - {id: py-pycryptodome-mac, call: "Crypto.Hash.(KMAC128|KMAC256).new", value: $owner, scheme: mac}
+  - {id: py-pycryptodome-hash, call: "Crypto.Hash.(cSHAKE128|TupleHash128).new", value: SHAKE128, scheme: openSslDigest}
+  - {id: py-pycryptodome-hash, call: "Crypto.Hash.(cSHAKE256|TupleHash256).new", value: SHAKE256, scheme: openSslDigest}
+  - {id: py-pycryptodome-key, call: Crypto.Protocol.DH.key_agreement, value: ECDH, scheme: keyAgreement}
+  - {id: py-pycryptodome-kdf, call: Crypto.Protocol.KDF.SP800_108_Counter, value: SP800-108, scheme: password}
   - {id: py-pycryptodome-mac, call: Crypto.Hash.CMAC.new, value: CMAC, scheme: mac}
   - {id: py-pycryptodome-mac, call: Crypto.Hash.Poly1305.new, value: Poly1305, scheme: mac}
   - {id: py-pycryptodome-cipher, call: "Crypto.Cipher.(AES|DES|DES3|ARC2|Blowfish|CAST|ARC4|ChaCha20|ChaCha20_Poly1305|Salsa20).new", value: $owner, mode: 1|mode, scheme: pyCipher}
@@ -117,6 +126,8 @@ calls:
   - {id: py-jose, call: "jose.(jwt|jws).(decode|verify)", name: algorithms|2, scheme: jose}
   - {id: py-jose, call: "jose.jwe.encrypt", name: algorithm|3, default: RSA-OAEP, scheme: jose}
   - {id: py-authlib, call: "(authlib.jose.jwt.encode|joserfc.jwt.encode)", name: 0.alg|header.alg, scheme: jose}
+  - {id: py-authlib, call: "(authlib.jose.JsonWebToken|authlib.jose.JsonWebSignature|authlib.jose.JsonWebEncryption)", name: 0|algorithms, scheme: jose}
+  - {id: py-authlib, call: "(joserfc.jwt.decode|joserfc.jws.deserialize_compact)", name: algorithms, scheme: jose, quiet: true}
   - {id: py-jwcrypto, call: "jwcrypto.jwk.JWK.generate", name: kty, size: size, curve: crv, scheme: jwk}
   - {id: py-jwcrypto, call: "(jwcrypto.jwt.JWT|jwcrypto.jwe.JWE)", name: header.alg|protected.alg, scheme: jose, quiet: true}
   # Passwords

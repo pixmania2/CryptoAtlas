@@ -56,6 +56,9 @@ public record Algorithm(
 
     /** Short human name, such as {@code RSASSA-PKCS1-SHA-256} or {@code AES-ECB}. */
     public String displayName() {
+        if (family.equals("SHA-3") && digest != null) {
+            return digest; // SHAKE128 has no fixed length
+        }
         if (keyBits != null && (family.equals("SHA-2") || family.equals("SHA-3"))) {
             return digest != null ? digest : (family.equals("SHA-2") ? "SHA-" : "SHA3-") + keyBits; // the names people know them by
         }

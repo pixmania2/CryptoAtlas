@@ -58,6 +58,50 @@ class ScriptCollectorTest {
     }
 
     @Test
+    void knowsTheBrowsersCryptoByItsType() throws Exception {
+        source("a.ts", """
+                export class Vault {
+                    private subtle: SubtleCrypto;
+                    constructor(host: { crypto: Crypto }) { this.subtle = host.crypto.subtle; }
+                    hash(data: ArrayBuffer) { return this.subtle.digest('SHA-384', data); }
+                }
+                export const sign = (crypto: Crypto, key: CryptoKey, data: ArrayBuffer) =>
+                    crypto.subtle.sign({ name: 'Ed25519' }, key, data);
+                """);
+        assertEquals(Set.of("SHA-384", "EdDSA-Ed25519"), names());
+    }
+
+    @Test
+    void followsAKeyThatIsMadeWhenItCouldNotBeLoaded() throws Exception {
+        source("a.py", """
+                import OpenSSL
+                def key(path, bits):
+                    key = None
+                    try:
+                        key = OpenSSL.crypto.load_privatekey(OpenSSL.crypto.FILETYPE_PEM, open(path).read())
+                    except OpenSSL.crypto.Error:
+                        pass
+                    if not key:
+                        key = OpenSSL.crypto.PKey()
+                        key.generate_key(OpenSSL.crypto.TYPE_RSA, 1024)
+                    cert = OpenSSL.crypto.X509()
+                    cert.sign(key, "sha256")
+                    cert = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_PEM, path)
+                    return cert
+                """);
+        assertEquals(Set.of("RSA-1024", "RSA/ECDSA-SHA-256"), names());
+    }
+
+    @Test
+    void namesTheKindOfAlgorithmWhenOnlyTheHashIsUnknown() throws Exception {
+        source("a.py", """
+                from cryptography.hazmat.primitives.asymmetric import ec
+                def sign(key, data, chosen): return key.sign(data, ec.ECDSA(chosen))
+                """);
+        assertEquals(Set.of("ECDSA"), names());
+    }
+
+    @Test
     void ignoresNamesThatOnlyLookLikeCryptography() throws Exception {
         source("a.js", """
                 const crypto = require('./crypto');

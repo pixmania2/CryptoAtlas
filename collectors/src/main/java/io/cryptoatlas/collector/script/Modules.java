@@ -25,6 +25,8 @@ final class Modules {
     static final class ClassInfo {
         final Set<String> methods = new HashSet<>();
         final Set<String> fields = new HashSet<>();
+        /** Fields that hold a library object, when their declared type says which. */
+        final Map<String, Ref> libraries = new HashMap<>();
         final List<Ref> supers = new ArrayList<>();
     }
 
@@ -118,6 +120,9 @@ final class Modules {
         }
         if (info.methods.contains(name)) {
             return new Ref.Function(unit, name);
+        }
+        if (info.libraries.containsKey(name)) {
+            return info.libraries.get(name);
         }
         if (info.fields.contains(name)) {
             return new Ref.Variable(unit, name);

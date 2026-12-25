@@ -50,7 +50,7 @@ AK053: {algorithms: [AES-ECB]}
 AK054: {algorithms: [DES-CBC]}
 AK055: {algorithms: [RC4]}
 AK056: {algorithms: [SHA-1]}
-AK057: {algorithms: [SHA-256]}
+AK057: {algorithms: [SHA-256, HMAC-SHA-256]}
 AK058: {algorithms: [AES]}
 AK059: {algorithms: [RSA]}
 AK060: {algorithms: [RSA]}

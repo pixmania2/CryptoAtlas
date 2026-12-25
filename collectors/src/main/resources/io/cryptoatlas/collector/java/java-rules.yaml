@@ -4,6 +4,7 @@
 # arg     which argument holds the name
 # value   a fixed name, when the call or type implies one
 # textOnly  report only when the name is text, because something else reports the other cases
+# template  for a class that works on another crypto object: how to write the two together ("{}" is the object)
 
 calls:
   # The Java platform
@@ -56,8 +57,18 @@ calls:
   - {id: jwt-nimbus, type: com.nimbusds.jose.JWEAlgorithm, method: parse, arg: 0, scheme: jose}
   # BouncyCastle engines created through factories
   - {id: bc-lightweight, type: org.bouncycastle.crypto.engines.AESEngine, method: newInstance, value: AES, scheme: secretKey}
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.modes.GCMBlockCipher, method: newInstance, arg: 0, template: "{}/GCM/NoPadding", scheme: cipher}
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.modes.CCMBlockCipher, method: newInstance, arg: 0, template: "{}/CCM/NoPadding", scheme: cipher}
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.modes.CBCBlockCipher, method: newInstance, arg: 0, template: "{}/CBC/NoPadding", scheme: cipher}
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.modes.CFBBlockCipher, method: newInstance, arg: 0, template: "{}/CFB/NoPadding", scheme: cipher}
+  - {id: bc-lightweight, type: org.bouncycastle.crypto.modes.SICBlockCipher, method: newInstance, arg: 0, template: "{}/CTR/NoPadding", scheme: cipher}
+  # BouncyCastle password hashing
+  - {id: bc-password, type: org.bouncycastle.crypto.generators.BCrypt, method: generate, value: bcrypt, scheme: password}
+  - {id: bc-password, type: org.bouncycastle.crypto.generators.OpenBSDBCrypt, method: "generate|checkPassword|doCheckPassword", value: bcrypt, scheme: password}
+  - {id: bc-password, type: org.bouncycastle.crypto.generators.SCrypt, method: generate, value: scrypt, scheme: password}
 
 constructors:
+  - {id: tls-suites, type: javax.net.ssl.SSLParameters, arg: 0, scheme: cipherSuite}
   - {id: jca-secret-key, type: javax.crypto.spec.SecretKeySpec, arg: last, scheme: secretKey}
   - {id: bc-content-signer, type: org.bouncycastle.operator.jcajce.JcaContentSignerBuilder, arg: 0, scheme: signature}
   - {id: spring-password, type: org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder, value: bcrypt, scheme: password}
@@ -70,13 +81,43 @@ constructors:
       RC4Engine: RC4, RC532Engine: RC5, RC6Engine: RC6, BlowfishEngine: Blowfish, TwofishEngine: Twofish,
       SerpentEngine: Serpent, IDEAEngine: IDEA, CAST5Engine: CAST5, CAST6Engine: CAST6, CamelliaEngine: Camellia,
       ARIAEngine: ARIA, SEEDEngine: SEED, SM4Engine: SM4, SkipjackEngine: Skipjack, Salsa20Engine: Salsa20,
-      ChaCha7539Engine: ChaCha20, ChaChaEngine: ChaCha20}}
+      ChaCha7539Engine: ChaCha20, ChaChaEngine: ChaCha20, RijndaelEngine: AES, XSalsa20Engine: Salsa20}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.engines, scheme: cipher, values: {
+      AESWrapEngine: AESWrap, AESWrapPadEngine: AESWrap, RFC3394WrapEngine: AESWrap}}
+  - {id: bc-lightweight, package: org.bouncycastle.crypto.modes, scheme: cipher, values: {ChaCha20Poly1305: ChaCha20-Poly1305}}
+  - {id: bc-lightweight, arg: 0, scheme: cipher, types: {
+      org.bouncycastle.crypto.modes.GCMBlockCipher: "{}/GCM/NoPadding", org.bouncycastle.crypto.modes.CCMBlockCipher: "{}/CCM/NoPadding",
+      org.bouncycastle.crypto.modes.GCMSIVBlockCipher: "{}/GCM-SIV/NoPadding", org.bouncycastle.crypto.modes.EAXBlockCipher: "{}/EAX/NoPadding",
+      org.bouncycastle.crypto.modes.OCBBlockCipher: "{}/OCB/NoPadding", org.bouncycastle.crypto.modes.CBCBlockCipher: "{}/CBC/NoPadding",
+      org.bouncycastle.crypto.modes.CFBBlockCipher: "{}/CFB/NoPadding", org.bouncycastle.crypto.modes.OFBBlockCipher: "{}/OFB/NoPadding",
+      org.bouncycastle.crypto.modes.SICBlockCipher: "{}/CTR/NoPadding", org.bouncycastle.crypto.modes.CTSBlockCipher: "{}/CTS/NoPadding"}}
+  - {id: bc-lightweight, arg: 0, scheme: mac, types: {org.bouncycastle.crypto.macs.HMac: "Hmac{}"}}
+  - {id: bc-lightweight, arg: 0, scheme: cipher, types: {
+      org.bouncycastle.crypto.encodings.OAEPEncoding: "{}/ECB/OAEPPadding", org.bouncycastle.crypto.encodings.PKCS1Encoding: "{}/ECB/PKCS1Padding"}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.engines, scheme: publicKey, values: {
       RSAEngine: RSA, RSABlindedEngine: RSA, ElGamalEngine: ElGamal, IESEngine: ECIES, SM2Engine: SM2}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.generators, scheme: publicKey, values: {
       RSAKeyPairGenerator: RSA, ECKeyPairGenerator: EC, DSAKeyPairGenerator: DSA, DHKeyPairGenerator: DH,
       ElGamalKeyPairGenerator: ElGamal, X25519KeyPairGenerator: X25519, X448KeyPairGenerator: X448,
-      Ed25519KeyPairGenerator: Ed25519, Ed448KeyPairGenerator: Ed448}}
+      Ed25519KeyPairGenerator: Ed25519, Ed448KeyPairGenerator: Ed448, MLKEMKeyPairGenerator: ML-KEM,
+      MLDSAKeyPairGenerator: ML-DSA, SLHDSAKeyPairGenerator: SLH-DSA}}
+  # The post-quantum algorithms moved between these packages from one BouncyCastle version to the next
+  - {id: bc-post-quantum, scheme: publicKey, names: {
+      "org.bouncycastle.pqc.crypto.mlkem.(MLKEMKeyPairGenerator|MLKEMGenerator|MLKEMExtractor)": ML-KEM,
+      "org.bouncycastle.crypto.kems.(MLKEMGenerator|MLKEMExtractor)": ML-KEM,
+      "org.bouncycastle.pqc.crypto.crystals.kyber.(KyberKeyPairGenerator|KyberKEMGenerator|KyberKEMExtractor)": ML-KEM,
+      "org.bouncycastle.pqc.crypto.mldsa.(MLDSAKeyPairGenerator|MLDSASigner|HashMLDSASigner)": ML-DSA,
+      "org.bouncycastle.pqc.crypto.crystals.dilithium.(DilithiumKeyPairGenerator|DilithiumSigner)": ML-DSA,
+      "org.bouncycastle.pqc.crypto.slhdsa.(SLHDSAKeyPairGenerator|SLHDSASigner|HashSLHDSASigner)": SLH-DSA,
+      "org.bouncycastle.pqc.crypto.sphincsplus.(SPHINCSPlusKeyPairGenerator|SPHINCSPlusSigner)": SLH-DSA,
+      "org.bouncycastle.pqc.crypto.falcon.(FalconKeyPairGenerator|FalconSigner)": Falcon,
+      "org.bouncycastle.pqc.crypto.lms.(LMSKeyPairGenerator|LMSSigner|HSSKeyPairGenerator|HSSSigner)": LMS,
+      "org.bouncycastle.pqc.crypto.xmss.(XMSSKeyPairGenerator|XMSSSigner|XMSSMTKeyPairGenerator|XMSSMTSigner)": XMSS,
+      "org.bouncycastle.pqc.crypto.hqc.(HQCKeyPairGenerator|HQCKEMGenerator|HQCKEMExtractor)": HQC,
+      "org.bouncycastle.pqc.crypto.bike.(BIKEKeyPairGenerator|BIKEKEMGenerator|BIKEKEMExtractor)": BIKE,
+      "org.bouncycastle.pqc.crypto.cmce.(CMCEKeyPairGenerator|CMCEKEMGenerator|CMCEKEMExtractor)": CMCE,
+      "org.bouncycastle.pqc.crypto.frodo.(FrodoKeyPairGenerator|FrodoKEMGenerator|FrodoKEMExtractor)": FRODO,
+      "org.bouncycastle.pqc.crypto.ntru.(NTRUKeyPairGenerator|NTRUKEMGenerator|NTRUKEMExtractor)": NTRU}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.generators, scheme: password, values: {
       PKCS5S2ParametersGenerator: PBKDF2, PKCS5S1ParametersGenerator: PBKDF1, HKDFBytesGenerator: HKDF,
       Argon2BytesGenerator: Argon2}}
@@ -86,12 +127,13 @@ constructors:
       WhirlpoolDigest: Whirlpool, Blake2bDigest: BLAKE2b, Blake2sDigest: BLAKE2s, Blake3Digest: BLAKE3}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.signers, scheme: signature, values: {
       ECDSASigner: NONEwithECDSA, DSASigner: NONEwithDSA, RSADigestSigner: NONEwithRSA, PSSSigner: RSASSA-PSS,
-      Ed25519Signer: Ed25519, Ed448Signer: Ed448, SM2Signer: SM3withSM2, MLDSASigner: ML-DSA, SLHDSASigner: SLH-DSA}}
+      Ed25519Signer: Ed25519, Ed448Signer: Ed448, SM2Signer: SM3withSM2, MLDSASigner: ML-DSA, SLHDSASigner: SLH-DSA,
+      HashMLDSASigner: ML-DSA, HashSLHDSASigner: SLH-DSA, Ed25519ctxSigner: Ed25519, Ed25519phSigner: Ed25519}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.agreement, scheme: publicKey, values: {
       ECDHBasicAgreement: ECDH, ECDHCBasicAgreement: ECDH, ECMQVBasicAgreement: ECMQV, DHBasicAgreement: DH,
       DHAgreement: DH, X25519Agreement: X25519, X448Agreement: X448}}
   - {id: bc-lightweight, package: org.bouncycastle.crypto.macs, scheme: mac, values: {
-      CMac: CMAC, GMac: GMAC, Poly1305: Poly1305, SipHash: SipHash}}
+      CMac: CMAC, CBCBlockCipherMac: CBC-MAC, KMAC: KMAC, GMac: GMAC, Poly1305: Poly1305, SipHash: SipHash}}
 
 # Library constants that name an algorithm. "*" reads the constant's own name with the scheme.
 symbols:

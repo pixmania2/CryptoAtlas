@@ -262,6 +262,7 @@ final class JsLowering extends Lowering {
                     for (Node p : m.child("parameters").children()) {
                         if (p.first("accessibility_modifier") != null && p.child("pattern") != null) {
                             info.fields.add(p.child("pattern").text());
+                            holds(info, p.child("pattern").text(), p.child("type"), scope);
                         }
                     }
                 }
@@ -270,6 +271,7 @@ final class JsLowering extends Lowering {
                 Node named = m.child("property") != null ? m.child("property") : m.child("name");
                 boolean function = m.child("value") != null && m.child("value").is(FUNCTIONS);
                 (function ? info.methods : info.fields).add(key(named));
+                holds(info, key(named), m.child("type"), scope);
             }
         }
         if (info.supers.isEmpty()) {
@@ -280,6 +282,15 @@ final class JsLowering extends Lowering {
             }
         }
         return new Ref.Kind(unit);
+    }
+
+    /** {@code private subtle: SubtleCrypto}: whatever object it is given, its methods are those of the library. */
+    private static void holds(Modules.ClassInfo info, String field, Node annotation, Scope scope) {
+        Node type = typeName(annotation);
+        Ref library = type == null || home(type.text(), scope) != null ? null : Names.jsType(type.text());
+        if (library != null) {
+            info.libraries.put(field, library);
+        }
     }
 
     private static Node parent(Node kind) {
@@ -442,7 +453,10 @@ final class JsLowering extends Lowering {
         }
         switch (n.type()) {
             case "identifier", "type_identifier", "shorthand_property_identifier" -> {
-                return home(n.text(), scope) == null ? Names.jsGlobal(n.text()) : known(n.text(), scope);
+                if (home(n.text(), scope) != null) {
+                    return known(n.text(), scope, n.line());
+                }
+                return n.is("type_identifier") ? Names.jsType(n.text()) : Names.jsGlobal(n.text());
             }
             case "this" -> {
                 return scope.owner == null ? null : new Ref.Instance(scope.owner);

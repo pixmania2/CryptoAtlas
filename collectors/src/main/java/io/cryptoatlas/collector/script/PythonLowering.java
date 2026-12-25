@@ -220,7 +220,7 @@ final class PythonLowering extends Lowering {
                 if (n.text().equals(scope.self) && scope.owner != null) {
                     return new Ref.Instance(scope.owner);
                 }
-                return home(n.text(), scope) == null ? passed(n.text()) : known(n.text(), scope);
+                return home(n.text(), scope) == null ? passed(n.text()) : known(n.text(), scope, n.line());
             }
             case "attribute" -> {
                 Ref owner = ref(n.child("object"), scope);

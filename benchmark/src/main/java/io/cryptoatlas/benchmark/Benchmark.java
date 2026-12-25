@@ -227,7 +227,7 @@ public final class Benchmark {
         return ((Map<String, Map<String, List<Object>>>) new Yaml().load(Files.readString(folder.resolve("evidence-key.yaml")))).get(part);
     }
 
-    private static Map<String, String> markers(Path folder) throws IOException {
+    static Map<String, String> markers(Path folder) throws IOException {
         Map<String, String> markers = new HashMap<>();
         List<Path> files;
         try (Stream<Path> all = Files.walk(folder)) {

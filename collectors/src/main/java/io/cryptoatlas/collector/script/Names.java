@@ -11,7 +11,15 @@ final class Names {
             "sjcl", "js:sjcl", "KJUR", "js:jsrsasign.KJUR", "KEYUTIL", "js:jsrsasign.KEYUTIL", "JSEncrypt", "js:jsencrypt",
             "elliptic", "js:elliptic");
 
+    /** Types that the browser's own crypto object has in TypeScript. */
+    private static final Map<String, String> JS_TYPES = Map.of("Crypto", "js:webcrypto", "SubtleCrypto", "js:webcrypto.subtle");
+
     private Names() {
+    }
+
+    static Ref.Lib jsType(String name) {
+        String path = JS_TYPES.get(name);
+        return path == null ? null : new Ref.Lib(path);
     }
 
     static Ref jsGlobal(String name) {

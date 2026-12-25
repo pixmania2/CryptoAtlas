@@ -145,8 +145,10 @@ abstract class Lowering {
             b.members = members;
             scope.names.put(name, b);
         } else if (b.ref == null) {
-            if (b.value != null && value != null) {
-                b.options = List.of(b.value, value);
+            if (value != null && (b.value != null || !b.options.isEmpty())) {
+                List<Node> options = new ArrayList<>(b.options.isEmpty() ? List.of(b.value) : b.options);
+                options.add(value);
+                b.options = options;
             }
             b.several |= b.value != null || value == null;
             b.value = b.several ? null : value;
@@ -162,6 +164,11 @@ abstract class Lowering {
     }
 
     Ref known(String name, Scope scope) {
+        return known(name, scope, 0);
+    }
+
+    /** What a name stands for on a line. */
+    Ref known(String name, Scope scope, int line) {
         Scope home = home(name, scope);
         if (home == null) {
             return null;
@@ -179,12 +186,17 @@ abstract class Lowering {
             for (String member : b.members) {
                 found = found == null ? null : modules.member(found, member);
             }
-            // A library, or something of the project's own that takes its place when the library is missing.
-            for (Node option : b.members.isEmpty() ? b.options : List.<Node>of()) {
-                found = found == null && ref(option, home) instanceof Ref.Lib lib ? lib : found;
+            // A library, or something of the project's own that takes its place when the library is missing. Of several
+            // library objects the last one before the line counts: "if not key: key = PKey()" comes after "key = load(file)".
+            for (Node option : found == null && b.members.isEmpty() ? b.options : List.<Node>of()) {
+                if ((found == null || option.line() < line) && ref(option, home) instanceof Ref.Lib lib) {
+                    found = lib;
+                }
             }
-            if (found == null && b.kind != null && ref(b.kind, home) instanceof Ref.Kind(String unit)) {
-                found = new Ref.Instance(unit);
+            if (found == null && b.kind != null) {
+                Ref kind = ref(b.kind, home);
+                found = kind instanceof Ref.Kind(String unit) ? new Ref.Instance(unit)
+                        : kind instanceof Ref.Lib(String p) && p.startsWith("js:webcrypto") ? kind : null;
             }
             return found == null && home.file() ? new Ref.Variable(file.name, name) : found;
         } finally {
