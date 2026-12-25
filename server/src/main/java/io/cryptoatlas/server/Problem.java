@@ -19,6 +19,14 @@ class Problem extends ErrorResponseException {
         return new Problem(HttpStatus.BAD_REQUEST, text);
     }
 
+    static Problem unauthorized(String text) {
+        return new Problem(HttpStatus.UNAUTHORIZED, text);
+    }
+
+    static Problem slowDown(String text) {
+        return new Problem(HttpStatus.TOO_MANY_REQUESTS, text);
+    }
+
     static Problem conflict(String text) {
         return new Problem(HttpStatus.CONFLICT, text);
     }
