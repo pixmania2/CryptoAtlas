@@ -151,6 +151,25 @@ test('shows why a finding is believed', async () => {
   await accessible();
 });
 
+test('shows what a language model would get before anything is sent', async () => {
+  const { model } = await (await page.request.get('/api/ai')).json();
+  test.skip(!model, 'needs a language model; docs/ai.md says how to choose one');
+  test.setTimeout(700_000); // a model without a graphics card is slow
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await page.getByLabel('Search').fill('.py MD5');
+  await page.locator('tbody a').first().click();
+  await page.getByRole('button', { name: 'Let AI explain this' }).click();
+  await page.getByText('Read all of it').click();
+  await expect(page.getByText('Verdict: broken or too weak today')).toBeVisible();
+  await accessible();
+  await page.getByRole('button', { name: 'Send it' }).click();
+  await expect(page.getByText('has not checked it')).toBeVisible({ timeout: 600_000 });
+  await accessible();
+  await page.getByRole('button', { name: 'Let AI draft a change' }).click();
+  await expect(page.getByRole('button', { name: 'Send it and test the draft' })).toBeVisible();
+  await accessible();
+});
+
 test('shows on the map what a certificate change can affect', async () => {
   await page.goto('/');
   await page.getByRole('article', { name: NAME }).getByRole('link', { name: 'Open the map' }).click();
