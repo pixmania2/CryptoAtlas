@@ -157,7 +157,7 @@ class TeamTest {
         assertTrue(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict") && cookie.contains("Secure"), cookie);
     }
 
-    private static Map<String, String> account(String name, String role) {
+    static Map<String, String> account(String name, String role) {
         return Map.of("name", name, "password", PASSWORD, "role", role);
     }
 
@@ -173,7 +173,7 @@ class TeamTest {
         return cookie(in);
     }
 
-    private static String cookie(HttpResponse<String> answer) {
+    static String cookie(HttpResponse<String> answer) {
         return answer.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
     }
 
