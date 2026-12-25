@@ -14,7 +14,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,8 +42,25 @@ class FixLabTest {
         lab = TestProject.lab(Files.createDirectories(folder.resolve("lab")));
     }
 
+    /** The storage for libraries that this test made. Each run has new folders, so nobody uses it again. */
+    private static void removeStorage() throws IOException, InterruptedException {
+        List<String> volumes = docker("volume", "ls", "-q", "--filter", "label=" + new Docker(TestProject.options(home)).label());
+        for (String volume : volumes) {
+            docker("volume", "rm", volume);
+        }
+    }
+
+    private static List<String> docker(String... arguments) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("docker"));
+        command.addAll(List.of(arguments));
+        Command.Result result = Command.run(command, null, Map.of(), Duration.ofMinutes(1));
+        assertTrue(result.ok(), result.output());
+        return result.output().lines().filter(l -> !l.isBlank()).toList();
+    }
+
     @AfterAll
-    static void leavesNoCopies() throws IOException {
+    static void leavesNothingBehind() throws IOException, InterruptedException {
+        removeStorage();
         try (var copies = Files.list(home.resolve("copies"))) {
             assertEquals(List.of(), copies.toList());
         }
@@ -103,6 +123,17 @@ class FixLabTest {
         FixReport report = new FixLab(TestProject.options(home), t -> { }).run(part.folder, part.finding("SHA-1", "Receipts.java").id());
         assertEquals(Result.PASSED, report.result(), Evidence.markdown(report));
         assertTrue(report.stages().get(2).checks().stream().anyMatch(c -> c.name().equals("The rest of the project") && c.outcome() == Outcome.NOT_SHOWN));
+    }
+
+    /** A kept result of the build before the change must not outlive the libraries that this build downloaded. */
+    @Test
+    void worksAgainAfterTheProjectMovedOrDockerWasCleaned() throws Exception {
+        TestProject moved = TestProject.lab(Files.createDirectories(folder.resolve("moved")));
+        String id = moved.finding("SHA-1", "Receipts.java").id();
+        assertEquals(Result.PASSED, new FixLab(TestProject.options(home), t -> { }).run(moved.folder, id).result());
+        removeStorage();
+        FixReport report = new FixLab(TestProject.options(home), t -> { }).run(moved.folder, id);
+        assertEquals(Result.PASSED, report.result(), Evidence.markdown(report));
     }
 
     /** What a hostile build could try. Each line of its output says whether it worked. */

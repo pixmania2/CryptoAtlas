@@ -88,6 +88,10 @@ final class Docker {
         }
     }
 
+    boolean hasVolume(String volume) throws IOException, InterruptedException {
+        return docker(SHORT, "volume", "inspect", volume).ok();
+    }
+
     /** Makes the storage for a project's libraries. It is apart from this computer's own Maven repository. */
     void prepare(String volume, String image) throws IOException, InterruptedException {
         must(docker(SHORT, "volume", "create", "--label", label(), volume), "The storage for libraries could not be made");
@@ -137,7 +141,7 @@ final class Docker {
         }
     }
 
-    private String label() {
+    String label() {
         return LABEL + "=" + Integer.toHexString(options.home().toString().hashCode());
     }
 
