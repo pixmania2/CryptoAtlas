@@ -35,6 +35,10 @@ final class Names {
                 && p.substring(13).matches("(create|generate|pbkdf2|scrypt|hkdf|constants|public|private|sign|verify|diffie|getHashes|getCiphers|encapsulate|decapsulate|hash).*")) {
             return "js:crypto." + p.substring(13); // Node programs may use its crypto module without importing it
         }
+        if (p.startsWith("js:jose/")) { // jose/jwt/sign.SignJWT, the paths of an older version
+            int name = p.indexOf('.');
+            return "js:jose" + (name < 0 ? "" : p.substring(name));
+        }
         return p.startsWith("py:Cryptodome.") || p.equals("py:Cryptodome") ? "py:Crypto" + p.substring(13) : p;
     }
 }

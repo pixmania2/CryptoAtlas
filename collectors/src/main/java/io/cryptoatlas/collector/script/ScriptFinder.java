@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -60,6 +61,8 @@ final class ScriptFinder {
     private final Evaluator evaluator;
     /** Calls and constants that only describe another call that has been reported. */
     private final Set<Expr> used = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Constants that reached a call from another place, such as a hash given to a function that uses it. */
+    private final Set<String> passed = new HashSet<>();
     private final List<Finding> findings = new ArrayList<>();
     private final Map<String, Integer> repeats = new HashMap<>();
 
@@ -86,12 +89,16 @@ final class ScriptFinder {
             }
         });
         matches.stream().filter(m -> m.rule.part() && !m.rule.silent() && m.rule.name().isEmpty()).forEach(m -> {
-            if (!used.contains(m.site)) {
+            if (!used.contains(m.site) && !(m.site instanceof Expr.Field && passed.contains(place(m.path, location(m))))) {
                 report(m);
             }
         });
         findings.sort(Comparator.comparing((Finding f) -> f.location().path()).thenComparingInt(f -> f.location().line()));
         return findings;
+    }
+
+    private static String place(String path, Location location) {
+        return path + "@" + location.path() + ":" + location.line();
     }
 
     private static String join(String owner, String name) {
@@ -228,6 +235,7 @@ final class ScriptFinder {
                         open = true;
                     } else {
                         names.add(new Name(rule.value(), t.trail(), t.test()));
+                        t.trail().forEach(s -> passed.add(place(join(owner, name), s.location())));
                     }
                 }
                 case Made m -> {

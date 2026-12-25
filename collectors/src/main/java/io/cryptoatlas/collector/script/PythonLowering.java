@@ -724,9 +724,9 @@ final class PythonLowering extends Lowering {
                 }
             }
         }
-        if (callee instanceof Ref.Lib(String p) && p.matches("py:os\\.(environ\\.get|getenv)")) {
+        if (callee instanceof Ref.Lib(String p) && p.matches("py:(os\\.(environ\\.get|getenv)|decouple\\.config)")) {
             Expr setting = new Expr.Unknown("an environment variable", line);
-            return args.size() < 2 ? setting : choice(line, args.get(1), setting);
+            return args.size() < 2 ? setting : choice(line, args.get(1) instanceof Expr.Named given ? given.value() : args.get(1), setting);
         }
         int at = function.is("attribute") ? function.child("attribute").line() : line;
         String name = function.is("attribute") ? function.child("attribute").text() : null;

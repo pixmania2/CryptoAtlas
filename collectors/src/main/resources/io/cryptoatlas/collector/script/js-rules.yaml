@@ -142,6 +142,12 @@ calls:
   - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.hmac, scheme: ssh, quiet: true}
   - {id: js-cookie-session, call: "keygrip", name: "1", default: sha1, scheme: mac, template: "Hmac{}"}
 
+  - {id: js-one-time-code, call: "otpauth.(TOTP|HOTP)", name: 0.algorithm, default: SHA1, scheme: mac, template: "Hmac{}"}
+  - {id: js-one-time-code, call: "speakeasy.(totp|hotp|totp.verify|hotp.verify)", name: 0.algorithm, default: SHA1, scheme: mac, template: "Hmac{}"}
+  - {id: js-one-time-code, call: "otplib.authenticator.(generate|check|verify)", value: HmacSHA1, scheme: mac}
+  - {id: js-one-time-code, call: "notp.(totp|hotp).(gen|verify)", value: HmacSHA1, scheme: mac}
+  - {id: js-apache-md5, call: apache-md5, value: MD5, scheme: openSslDigest}
+
 constants:
   - {id: js-node-encrypt, constant: "crypto.constants.RSA_PKCS1_PADDING", value: PKCS1v15, scheme: rsaEncryption, part: silent}
   - {id: js-node-encrypt, constant: "crypto.constants.RSA_PKCS1_OAEP_PADDING", value: OAEP, scheme: rsaEncryption, part: silent}

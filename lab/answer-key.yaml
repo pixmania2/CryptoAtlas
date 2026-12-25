@@ -1,6 +1,6 @@
 # Every planted use of cryptography, written by reading the code, not by running the scanner.
 #
-# The id matches a "// AKnnn" comment on the line of the call. The scanner ignores comments.
+# The id matches a "// AKnnn" or "# AKnnn" comment on the line of the call. The scanner ignores comments.
 # algorithms  everything that can reach the call, in Crypto Atlas display names
 # certainty   resolved, partial (other values are possible) or unresolved
 # test        algorithms at this call that only test code uses
@@ -80,3 +80,36 @@ AK112: {algorithms: [ECDH-X25519, ECDH-P-256]}
 AK113: {algorithms: [SHA-1]}
 AK114: {algorithms: [MD5]}
 AK115: {algorithms: [SHA-1]}
+
+# checkout-web, in TypeScript and JavaScript
+AK200: {algorithms: [SHA-256, MD5]}
+AK201: {algorithms: [HMAC-SHA-1], certainty: partial}
+AK203: {algorithms: [AES-256-GCM]}
+AK204: {algorithms: [3DES-CBC]}
+AK205: {algorithms: [HMAC-SHA-256]}
+AK206: {algorithms: [RSASSA-PKCS1-SHA-256]}
+AK207: {algorithms: [bcrypt]}
+AK208: {algorithms: [TLS-1.0, TLS-1.2]}
+AK209: {algorithms: [EC-P-256]}
+AK210: {algorithms: [RSA/ECDSA-SHA-256]}
+AK211: {algorithms: [RSAES-OAEP-SHA-256]}
+AK212: {algorithms: [RSAES-OAEP]}
+AK213: {test: [SHA-256]}
+
+# fraud-scoring, in Python
+AK220: {algorithms: [SHA-256, MD5]}
+AK221: {algorithms: [SHA-1]}
+AK222: {algorithms: [HMAC-SHA-256, HMAC-SHA-1], test: [HMAC-SHA-384]}
+AK223: {algorithms: [SHA-512], certainty: partial}
+AK224: {algorithms: [PBKDF2-SHA-256]}
+AK225: {algorithms: [RSA-3072]}
+AK226: {algorithms: [RSASSA-PSS-SHA-256]}
+AK227: {algorithms: [RSASSA-PKCS1-SHA-1]}
+AK228: {algorithms: [AES-GCM]}
+AK229: {algorithms: [AES-ECB]}
+AK230: {algorithms: [AES-128-CBC]}
+AK231: {algorithms: [ECDH-X25519]}
+AK232: {algorithms: [ECDSA-P-256-SHA-256]}
+AK233: {algorithms: [TLS]}
+AK234: {algorithms: [TLS-1.1, TLS-1.3]}
+AK235: {certainty: unresolved}

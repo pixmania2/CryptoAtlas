@@ -156,7 +156,15 @@ calls:
   - {id: py-pyaes, call: "pyaes.(AESModeOfOperationCBC)", value: AES/CBC/NoPadding, scheme: cipher}
   - {id: py-pyaes, call: "pyaes.(AESModeOfOperationCTR)", value: AES/CTR/NoPadding, scheme: cipher}
 
+  - {id: py-one-time-code, call: "pyotp.(TOTP|HOTP)", name: 2|digest, default: SHA1, scheme: mac, template: "Hmac{}"}
+
 constants:
+  - {id: py-dnspython, constant: dns.tsig.HMAC_MD5, value: HmacMD5, scheme: mac}
+  - {id: py-dnspython, constant: dns.tsig.HMAC_SHA1, value: HmacSHA1, scheme: mac}
+  - {id: py-dnspython, constant: dns.tsig.HMAC_SHA224, value: HmacSHA224, scheme: mac}
+  - {id: py-dnspython, constant: dns.tsig.HMAC_SHA256, value: HmacSHA256, scheme: mac}
+  - {id: py-dnspython, constant: dns.tsig.HMAC_SHA384, value: HmacSHA384, scheme: mac}
+  - {id: py-dnspython, constant: dns.tsig.HMAC_SHA512, value: HmacSHA512, scheme: mac}
   - {id: py-ssl, constant: "ssl.(PROTOCOL_SSLv2|PROTOCOL_SSLv3|PROTOCOL_SSLv23|PROTOCOL_TLS|PROTOCOL_TLS_CLIENT|PROTOCOL_TLS_SERVER|PROTOCOL_TLSv1|PROTOCOL_TLSv1_1|PROTOCOL_TLSv1_2)", value: $name, scheme: sslVersion, part: true}
   - {id: py-ssl-version, constant: "ssl.TLSVersion.(SSLv3|TLSv1|TLSv1_1|TLSv1_2|TLSv1_3)", value: $name, scheme: sslVersion, part: true}
   - {id: py-openssl, constant: "OpenSSL.SSL.(SSLv2_METHOD|SSLv3_METHOD|SSLv23_METHOD|TLSv1_METHOD|TLSv1_1_METHOD|TLSv1_2_METHOD|TLS_METHOD|TLS_CLIENT_METHOD|TLS_SERVER_METHOD)", value: $name, scheme: sslVersion, part: silent}

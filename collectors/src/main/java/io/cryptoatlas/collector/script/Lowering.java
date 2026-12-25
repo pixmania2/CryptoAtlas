@@ -33,6 +33,8 @@ abstract class Lowering {
         /** The only value it is ever given, followed by the members taken from it; null when there are several. */
         Node value;
         List<String> members = List.of();
+        /** What it can be given when there are several values. */
+        List<Node> options = List.of();
         /** Its declared type, or null. */
         Node kind;
         boolean several;
@@ -143,6 +145,9 @@ abstract class Lowering {
             b.members = members;
             scope.names.put(name, b);
         } else if (b.ref == null) {
+            if (b.value != null && value != null) {
+                b.options = List.of(b.value, value);
+            }
             b.several |= b.value != null || value == null;
             b.value = b.several ? null : value;
             b.members = members;
@@ -174,6 +179,10 @@ abstract class Lowering {
             for (String member : b.members) {
                 found = found == null ? null : modules.member(found, member);
             }
+            // A library, or something of the project's own that takes its place when the library is missing.
+            for (Node option : b.members.isEmpty() ? b.options : List.<Node>of()) {
+                found = found == null && ref(option, home) instanceof Ref.Lib lib ? lib : found;
+            }
             if (found == null && b.kind != null && ref(b.kind, home) instanceof Ref.Kind(String unit)) {
                 found = new Ref.Instance(unit);
             }
@@ -191,7 +200,9 @@ abstract class Lowering {
         Binding b = home.names.get(name);
         if (b.ref != null) {
             Ref what = modules.settle(b.ref);
-            return what instanceof Ref.Instance && b.ref instanceof Ref.Import(String unit, String original)
+            // What a library made is not a library name, so its value is read where it was made.
+            boolean made = what instanceof Ref.Instance || what instanceof Ref.Lib(String p) && p.contains("()");
+            return made && b.ref instanceof Ref.Import(String unit, String original)
                     ? new Expr.Field(null, unit, original, true, line) : value(what, name, scope, line);
         }
         return home.file() && !scope.file() ? new Expr.Field(null, file.name, name, true, line)
