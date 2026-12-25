@@ -1,0 +1,24 @@
+name: Gate
+on:
+  pull_request:
+  push:
+    branches: ["milestone-*"]
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: No new cryptography against the policy
+        uses: ./
+        with:
+          base: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+      - name: The gate stops a planted key and lets old findings pass
+        run: .github/prove-gate.sh "$RUNNER_TEMP/proof"

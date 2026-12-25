@@ -1,10 +1,11 @@
 # How it works
 
-## The five collectors
+## The collectors
 
 | Collector | Reads | Evidence level |
 |---|---|---|
-| `java` | Source files | `DECLARED` |
+| `java` | Java source files | `DECLARED` |
+| `script` | JavaScript, TypeScript and Python files | `DECLARED` |
 | `bytecode` | Class folders and Spring Boot or web archives, with the libraries they use | `REACHABLE`, if a path leads there |
 | `config` | Spring, Kafka, nginx, Apache, SSH, Docker, Kubernetes and database settings, scripts, PEM, JKS and PKCS12 | `CONFIGURED` |
 | `runtime` | Java Flight Recorder files | `OBSERVED` |
@@ -40,6 +41,17 @@ This has four steps.
 4. **Name.** `CryptoFinder` applies the rules, turns raw names into algorithms, and creates one finding for each
    algorithm that can reach the call.
 
+**JavaScript, TypeScript and Python** use steps 3 and 4 unchanged. Tree-sitter reads the files, and `JsLowering` and
+`PythonLowering` reduce them. These languages have no types to rely on, so two things differ:
+
+- `Modules` follows imports from file to file, through re-exports, `__init__.py`, `require` and short
+  forms such as `@/lib/hash`. A call counts only when its name leads to a known library. `hash.update(x)` on something unknown is
+  not reported.
+- A name that gets several values in different places keeps all of them. One that is filled in at run time is
+  reported as open.
+
+Installed packages and build folders are left out. So are packed and very large scripts, and the report counts those.
+
 ## Certainty
 
 | Value | Meaning |
@@ -58,9 +70,33 @@ code does not create a new finding. Renaming the file or method does.
 
 ## Adding a rule
 
-Rules live in `collectors/src/main/resources/io/cryptoatlas/collector/java/java-rules.yaml`. Add the rule, plant an
-example in `lab` with a `// AKnnn` comment, and add that id to `lab/answer-key.yaml`. The build fails if accuracy on
+Rules live in `collectors/src/main/resources/io/cryptoatlas/collector`: `java/java-rules.yaml`,
+`script/python-rules.yaml` and `script/js-rules.yaml`. Add the rule, plant an example in `lab` with a `// AKnnn` or
+`# AKnnn` comment, and add that id to `lab/answer-key.yaml`. The build fails if accuracy on
 the lab or any regression set falls below 95%.
+
+A rule for Java names a type, a method and the argument that holds the algorithm. One for a script names the call by its
+full import path and says where the name is:
+
+```yaml
+- {id: py-hmac, call: "hmac.(new|HMAC)", name: 2|digestmod, default: MD5, scheme: mac, template: "Hmac{}"}
+- {id: js-webcrypto-digest, call: webcrypto.subtle.digest, name: 0.name|0, scheme: openSslDigest}
+```
+
+| Word | Meaning |
+|---|---|
+| `scheme` | How to read the name, such as `openSslDigest` for `sha256`. `AlgorithmNames` has them all |
+| `name` | The argument by position or keyword. `0.name` is a member of the first argument, and a line separates choices |
+| `value` | A fixed name, when the call implies one. `$name` is the name of the function itself |
+| `default` | What the library uses when the call gives no name |
+| `size`, `curve` | Where the key size or the curve is |
+| `template` | How to write the name, with `{}` for what was found |
+| `part` | The call only describes another one. It is reported alone when nothing uses it |
+| `quiet` | Say nothing when the name cannot be worked out |
+
+For Java classes that work on another crypto object, `template` joins the two: `new GCMBlockCipher(new AESEngine())`
+becomes AES-GCM. In constructor rules, `types` lists several classes with their templates, and `names` lists classes with fixed
+names. The top of each file has a short key.
 
 Settings are recognised in `SettingRules`. Their answer keys are the `evidence-key.yaml` files in `lab` and
 `benchmark/regression`.

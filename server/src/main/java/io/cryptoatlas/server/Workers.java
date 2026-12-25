@@ -30,17 +30,19 @@ class Workers {
     private final WorkerToken token;
     private final Scans scans;
     private final Fixes fixes;
+    private final Replays replays;
     private final Environment environment;
     private final List<Process> running = new ArrayList<>();
-    /** Fixes have a worker of their own, because a build can take many minutes and scans should not wait for it. */
+    /** Fixes and replays have a worker of their own, because they can take many minutes and scans should not wait for them. */
     private Process fixing;
     private boolean active;
 
-    Workers(Settings settings, WorkerToken token, Scans scans, Fixes fixes, Environment environment) {
+    Workers(Settings settings, WorkerToken token, Scans scans, Fixes fixes, Replays replays, Environment environment) {
         this.settings = settings;
         this.token = token;
         this.scans = scans;
         this.fixes = fixes;
+        this.replays = replays;
         this.environment = environment;
     }
 
@@ -79,17 +81,19 @@ class Workers {
     void recover() {
         scans.recover(settings.worker().lease());
         fixes.recover(settings.worker().lease());
+        replays.recover(settings.worker().lease());
     }
 
     private Process launch(String lane) throws IOException {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Path home = settings.home().toAbsolutePath().normalize();
         ProcessBuilder builder = new ProcessBuilder(java, "-XX:+ExitOnOutOfMemoryError", "--sun-misc-unsafe-memory-access=allow",
-                "-jar", settings.worker().jar());
+                "-Datlas.home=" + home, "-jar", settings.worker().jar());
         // Through the environment, because other users of this computer can see a program's arguments.
         builder.environment().put("ATLAS_SERVER", "http://127.0.0.1:" + environment.getProperty("local.server.port"));
         builder.environment().put("ATLAS_WORKER_TOKEN", token.value());
         builder.environment().put("ATLAS_WORKER_LANE", lane);
-        Path log = settings.home().toAbsolutePath().normalize().resolve("worker.log");
+        Path log = home.resolve("worker.log");
         Files.createDirectories(log.getParent());
         return builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
     }

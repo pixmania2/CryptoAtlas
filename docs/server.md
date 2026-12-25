@@ -5,7 +5,7 @@
 | Program | What it does |
 |---|---|
 | Server (`server`) | Serves the web app and its API, and keeps the queue of scans |
-| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops. One more worker does nothing but test [fixes](fixes.md), so a long build never holds up a scan |
+| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops. One more worker tests [fixes](fixes.md) and replays the [history](drift.md), so a long job never holds up a scan |
 | PostgreSQL | Holds everything. The server unpacks and starts its own copy, on a random port that only this computer can reach |
 
 Scans run in a program of their own because they read files that nobody has checked. If one runs out of memory or
@@ -15,7 +15,8 @@ the queue once, and fails with an explanation if that happens again. Cancelling 
 ## What is stored
 
 A finished scan is never changed. Scanning again adds a new one next to it. Its findings, evidence and map are written
-together with its result in one step, so a scan is either completely there or not there. The list of activities can
+together with its result in one step, so a scan is either completely there or not there. A replay of the past is kept
+the same way. The list of activities can
 only grow. Removing an application removes its scans, but not the record that it was there.
 
 The database lives in `.crypto-atlas` in your home folder, together with its password and its logs. Copy the folder
@@ -62,7 +63,25 @@ and colours are those of the verdicts everywhere else in the app. Every view has
 - The plan is the one that the planner starts with, for 20 days of work a month.
 - Without WebGL the page keeps its text, numbers and links. With reduced motion set in the system, nothing moves by
   itself and views change at once.
-- three.js draws it. It is loaded only by this page and the map, and comes from the server itself like everything else.
+- three.js draws it. It is loaded only by pages with a 3D picture, and comes from the server itself like everything else.
+
+## The pictures on the other pages
+
+Each page opens with a coloured area that holds its most important statement and a picture of the same numbers. The
+pictures are in `web/src/app/solid`, and `atlas-scene` puts one on a page.
+
+| Page | What the picture means |
+|---|---|
+| Applications, Inventory | A heap with one solid for each finding, or for several when there are more than 160. In the inventory it holds what the filters let through. While a scan runs, the heap circles |
+| Finding | A stack with one plate for each kind of evidence. An outline stands where there is none |
+| Exposure | A hundred crystals. As many are open as the highest chance on the page has percent |
+| Planner | One stair for each step, as wide as its work and as high as the risk that is left |
+| Fix lab | The six steps of a test as gates. What passed all six is a sphere |
+| History | The heap of the later of the two moments that are compared |
+| Coverage | One tile for each file, or for several in a large project. This one is drawn without 3D |
+
+A picture never says anything that the page does not also say in words. Screen readers skip it, it stands still with
+reduced motion, and without WebGL it is left out.
 
 ## Scores and plans
 
@@ -74,14 +93,61 @@ about a part and to saved plans appear under Activity. [risk.md](risk.md) explai
 
 - The server listens on `127.0.0.1` only. It checks the `Host` and `Origin` headers, so a web site that you visit
   cannot read or start anything.
-- There is no login before milestone 7. Another person who is signed in to this computer at the same time could open
-  the page. Do not change `server.address`.
+- There is no login until you add an account, see below. Until then, another person who is signed in to this computer at
+  the same time could open the page.
+- The server refuses to start when other computers could reach it without encryption.
 - The page may load scripts, styles and fonts only from the server itself.
 - The worker proves itself with a random token that changes on every start.
 - Only the button on a fix that passed all six steps writes to your repository. It adds one branch and changes nothing
   else.
-- A finding shows lines of Java source, read from your folder at that moment. Lines of settings and key files are never
+- A finding shows lines of source code, read from your folder at that moment. Lines of settings and key files are never
   shown, because they can hold passwords.
+
+## Share it with a team
+
+Open Team and add the first account. It must be an administrator, and from then on everybody has to sign in, on this
+computer too.
+
+| Role | May |
+|---|---|
+| Viewer | Look at everything, and try out plans |
+| Editor | Also scan, test fixes, create branches, and change assumptions, facts and saved plans |
+| Administrator | Also add and remove applications and accounts |
+
+Adding an application needs an administrator, because it makes the server read a folder. Everything that people do is under
+Activity with their name, and so are refused sign-ins.
+
+For other computers, the connection must be encrypted. There are two ways, and both need the name under which the team
+opens the page:
+
+```
+atlas-server.cmd --atlas.team.hosts=atlas.example.com --server.address=0.0.0.0 --server.ssl.certificate=cert.pem --server.ssl.certificate-private-key=key.pem
+```
+
+Or leave the address alone and put a web server with a certificate in front, on the same computer. For nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $http_host;
+}
+```
+
+with `atlas-server.cmd --atlas.team.hosts=atlas.example.com`. Passing on the original `Host` matters: without it, the server
+takes every visitor for somebody at this computer. Add the first account before you open it to others.
+
+- Passwords need 12 characters. They are stored as PBKDF2 with 600,000 rounds. After five wrong ones, a name waits a minute between tries.
+- A new role, a new password or a removed account counts from the next click. A new password also ends the open sessions and
+  access tokens.
+- A session ends after 12 hours without use.
+- Programs use access tokens, which each person makes under Team. A token can only read and is shown once.
+- If the only administrator has forgotten the password, start once with `--atlas.team.reset=true`. This removes all accounts
+  and access tokens and nothing else. Start without it afterwards, and add the accounts again.
+- Branches from the fix lab carry the name of the Git user on the server's computer, not of the person who pressed the button.
+  The activity list has that name.
+- There is no sign-in through a company directory.
+
+An assistant can read the inventory too, and a language model can explain findings. [ai.md](ai.md) has both.
 
 ## Settings
 
@@ -92,6 +158,9 @@ Add them after the start command, such as `atlas-server.cmd --server.port=9000`.
 | `server.port` | Port of the web app | 8787 |
 | `atlas.home` | Where everything is kept | `.crypto-atlas` in your home folder |
 | `atlas.worker.count` | Scans that can run at the same time. Each may take up to a quarter of the computer's memory | 1 |
+| `atlas.team.hosts` | Names under which other computers reach the server, with commas between them | none |
+| `atlas.team.reset` | Removes all accounts at the start | false |
+| `atlas.ai.*` | A language model, see [ai.md](ai.md) | off |
 | `spring.datasource.url` | A PostgreSQL database of your own, in place of the built-in one | none |
 
 ## Working on it

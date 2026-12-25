@@ -30,6 +30,6 @@ AK526: {algorithms: [RSASSA-PSS-SHA-512]}
 AK527: {algorithms: [HMAC-SHA-512]}
 AK528: {algorithms: [EdDSA]}
 AK529: {algorithms: [RSASSA-PKCS1-SHA-256]}
-AK530: {algorithms: [3DES]}
+AK530: {algorithms: [3DES, 3DES-CBC]}
 AK531: {algorithms: [MD5]}
 AK532: {algorithms: [RSASSA-PKCS1-SHA-1]}

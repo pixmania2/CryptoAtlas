@@ -58,6 +58,8 @@ export interface Advice {
   title: string;
   plan: WrittenPlan | null;
   latest: Fix | null;
+  /** Whether a language model may be asked for a change. */
+  draft: boolean;
 }
 
 export interface Fixable {
@@ -88,4 +90,9 @@ export function standing(fix: Fix): string {
 
 export function mark(fix: Fix): Outcome {
   return fix.status !== 'DONE' ? 'NOT_RUN' : ({ PASSED: 'PASSED', FAILED: 'FAILED', INCOMPLETE: 'NOT_SHOWN', PLAN: 'NOT_SHOWN' } as const)[fix.result!];
+}
+
+/** How many of the six steps are behind a fix that is being tested. Its progress reads "Step 3 of 6: ...". */
+export function step(fix: Fix): number {
+  return Math.max(0, Number(/^Step (\d)/.exec(fix.progress)?.[1] ?? 1) - 1);
 }

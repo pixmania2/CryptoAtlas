@@ -1,5 +1,7 @@
 package io.cryptoatlas.fix;
 
+import io.cryptoatlas.collector.git.Command;
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.fix.FixReport.Outcome;
 import io.cryptoatlas.fix.FixReport.Result;
 import io.cryptoatlas.fix.FixReport.Stage;
@@ -82,7 +84,7 @@ class RepositoryTest {
         assertEquals(status, git("status", "--porcelain"));
         assertEquals("not committed\n", Files.readString(shop.resolve("src/a.txt")));
 
-        Repository.delete(folder.resolve("work"));
+        Git.delete(folder.resolve("work"));
         assertEquals("crypto-atlas/java-digest-0123-2", Repository.createBranch(shop, report(head), folder.resolve("work")));
     }
 
@@ -123,7 +125,7 @@ class RepositoryTest {
             assertEquals("one\n", Files.readString(Repository.copy(repository.resolve("shop"), target.resolve("copy")).project().resolve("src/a.txt")));
             assertTrue(Repository.createBranch(repository.resolve("shop"), report(git("rev-parse", "HEAD")), target.resolve("work")).startsWith("crypto-atlas/"));
         } finally {
-            Repository.delete(target);
+            Git.delete(target);
         }
     }
 

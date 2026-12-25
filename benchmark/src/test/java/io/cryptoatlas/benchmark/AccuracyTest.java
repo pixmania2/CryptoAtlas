@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AccuracyTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"lab", "benchmark/regression/first", "benchmark/regression/second"})
+    @ValueSource(strings = {"lab", "benchmark/regression/first", "benchmark/regression/second", "benchmark/regression/scripts"})
     void catchesAtLeast95PercentAndIsRightAtLeast95PercentOfTheTime(String folder) throws Exception {
         Benchmark.Score score = Benchmark.score(Path.of("..").toRealPath().resolve(folder), List.of());
 

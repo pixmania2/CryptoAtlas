@@ -6,7 +6,7 @@ import java.util.Set;
 final class AlgorithmStatus {
 
     private static final Set<String> SHOR = Set.of(
-            "RSA", "RSASSA-PKCS1", "RSASSA-PSS", "RSAES-PKCS1", "RSAES-OAEP",
+            "RSA", "RSASSA-PKCS1", "RSASSA-PSS", "RSAES-PKCS1", "RSAES-OAEP", "RSA/ECDSA",
             "DSA", "ECDSA", "EdDSA", "EC", "ECDH", "FFDH", "MQV", "ECIES", "ElGamal", "SM2", "SM9", "BLS",
             "GOST", "HPKE", "X3DH", "SRP", "J-PAKE", "SPAKE2", "SPAKE2PLUS", "OPAQUE");
 

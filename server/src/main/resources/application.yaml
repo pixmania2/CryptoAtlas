@@ -1,8 +1,14 @@
 server:
-  address: 127.0.0.1   # this computer only; there is no login yet
+  address: 127.0.0.1   # this computer only; docs/server.md says how a team can share it
   port: 8787
   servlet:
     context-path: /
+    session:
+      timeout: 12h
+      cookie:
+        name: atlas-session
+        http-only: true
+        same-site: strict
   compression:
     enabled: true
     mime-types: application/json,text/html,text/css,text/javascript,application/javascript

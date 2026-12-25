@@ -1,23 +1,43 @@
 import { DatePipe } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Application, Scan } from './model';
+import { Application, Scan, Verdict } from './model';
+import { SceneView } from './solid/scene';
+import { MOST } from './solid/share';
 import { AtlasState, explain, isActive } from './state';
-import { VerdictBar } from './verdict';
-import { count } from './words';
+import { VerdictBar, VerdictMark } from './verdict';
+import { VERDICTS, count } from './words';
+
+const FEW = 4;
 
 @Component({
-  imports: [DatePipe, RouterLink, VerdictBar],
+  imports: [DatePipe, RouterLink, SceneView, VerdictBar, VerdictMark],
   template: `
     <div class="page">
       <header>
         <h1>Applications</h1>
         @if (state.applications().length) {
-          <button class="button" type="button" (click)="adding.set(!adding())" [attr.aria-expanded]="adding() || null">Add an application</button>
+          <button [hidden]="!state.may('ADMIN')" class="button" type="button" (click)="adding.set(!adding())" [attr.aria-expanded]="adding() || null">Add an application</button>
         }
       </header>
 
-      @if (adding() || (state.loaded() && !state.applications().length)) {
+      @if (state.loaded() && !state.applications().length && !state.may('ADMIN')) {
+        <p>There are no applications yet. An administrator can add one.</p>
+      } @else if (adding() || (state.loaded() && !state.applications().length)) {
+        @if (!state.applications().length) {
+          <div class="welcome">
+            <div>
+              <p class="huge">Find every lock in your code</p>
+              <p>Some can be picked today, and some only by a quantum computer. Each use of cryptography becomes one solid, and its shape says how it stands.</p>
+              <ul>
+                @for (v of verdicts; track v) {
+                  <li><atlas-verdict [verdict]="v" /></li>
+                }
+              </ul>
+            </div>
+            <atlas-scene kind="pit" [data]="sample" />
+          </div>
+        }
         <form class="panel" (submit)="add($event, folder.value, name.value)">
           @if (!state.applications().length) {
             <div>
@@ -40,8 +60,11 @@ import { count } from './words';
         </form>
       }
 
-      @for (app of state.applications(); track app.id) {
-        <article class="panel" [attr.aria-label]="app.name">
+      @for (app of state.applications(); track app.id; let i = $index) {
+        <article [attr.aria-label]="app.name" [style.background]="'var(--field-' + ((i % 5) + 1) + ')'" [class.drawn]="drawn(app, i)">
+          @if (drawn(app, i)) {
+            <atlas-scene kind="pit" [data]="heap(app)" />
+          }
           <div class="top">
             <div class="name">
               <h2>{{ app.name }}</h2>
@@ -49,13 +72,13 @@ import { count } from './words';
             </div>
             @if (app.current && active(app.current)) {
               <p class="progress" role="status"><span class="pulse" aria-hidden="true"></span>{{ app.current.status === 'QUEUED' ? app.current.progress || 'Waiting for a worker' : app.current.progress }}</p>
-              <button class="button" type="button" (click)="state.cancel(app.current)">Cancel</button>
+              <button [hidden]="!state.may('EDITOR')" class="button" type="button" (click)="state.cancel(app.current)">Cancel</button>
             } @else {
               @if (app.latest) {
                 <a class="button primary" [routerLink]="['/applications', app.id, 'results']">See the results</a>
               }
-              <button class="button" [class.primary]="!app.latest" type="button" (click)="open(app)">{{ app.latest ? 'Scan again' : 'Scan' }}</button>
-              <button class="button plain" type="button" (click)="leaving.set(app)">Remove</button>
+              <button [hidden]="!state.may('EDITOR')" class="button" [class.primary]="!app.latest" type="button" (click)="open(app)">{{ app.latest ? 'Scan again' : 'Scan' }}</button>
+              <button [hidden]="!state.may('ADMIN')" class="button plain" type="button" (click)="leaving.set(app)">Remove</button>
             }
           </div>
 
@@ -64,11 +87,11 @@ import { count } from './words';
           }
 
           @if (app.latest?.counts; as counts) {
+            <p class="huge"><a [routerLink]="['/applications', app.id, 'inventory']"><span class="number">{{ counts.findings.toLocaleString('en') }}</span> {{ counts.findings === 1 ? 'use' : 'uses' }} of cryptography</a></p>
             <atlas-verdict-bar [counts]="counts" />
             <div class="bottom">
               <p>
-                <a [routerLink]="['/applications', app.id, 'inventory']"><b>{{ text(counts.findings, 'use') }} of cryptography</b></a>
-                in {{ text(counts.parts, 'part') }}
+                In {{ text(counts.parts, 'part') }}
                 @if (counts.conflicts) {
                   · <a [routerLink]="['/applications', app.id, 'coverage']">{{ text(counts.conflicts, 'contradiction') }}</a>
                 }
@@ -77,6 +100,9 @@ import { count } from './words';
                 }
               </p>
               <a routerLink="/map" [queryParams]="{ application: app.id }">Open the map</a>
+              @if (drawn(app, i)) {
+                <span class="quiet">{{ counts.findings > most ? 'Each solid stands for about ' + round(counts.findings / most) + ' uses' : 'Each solid is one use' }}</span>
+              }
               <span class="quiet">Scanned {{ app.latest?.finishedAt | date: 'd MMM y, HH:mm' }} in {{ app.latest?.seconds?.toFixed(1) }} s</span>
             </div>
           } @else if (!app.current) {
@@ -134,6 +160,7 @@ import { count } from './words';
       align-items: end;
       gap: 14px;
       padding: 20px;
+      border-radius: 14px;
     }
     form.panel > div,
     form.panel > p {
@@ -149,9 +176,67 @@ import { count } from './words';
       flex-grow: 3;
     }
     article {
+      position: relative;
       display: grid;
+      align-content: space-between;
       gap: 16px;
-      padding: 20px;
+      padding: 24px 26px;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    article.drawn {
+      min-height: 400px;
+    }
+    article.drawn > :not(atlas-scene) {
+      position: relative;
+      z-index: 1;
+      width: 54%;
+    }
+    article.drawn > atlas-scene {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 46%;
+    }
+    article h2 {
+      font: 800 24px/1.1 var(--display);
+      letter-spacing: -0.02em;
+    }
+    .huge {
+      font: 800 clamp(34px, 4vw, 58px) / 0.98 var(--display);
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    .huge a {
+      text-decoration: none;
+    }
+    .huge a:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+    }
+    .welcome {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 380px;
+      border-radius: 14px;
+      background: var(--field-4);
+      overflow: hidden;
+    }
+    .welcome > div {
+      display: grid;
+      align-content: center;
+      gap: 16px;
+      padding: 26px;
+      font-size: 16px;
+    }
+    .welcome ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      font-weight: 500;
     }
     .top,
     .bottom {
@@ -163,11 +248,8 @@ import { count } from './words';
     .bottom {
       gap: 8px 24px;
     }
-    .bottom > :last-child {
-      margin-left: auto;
-    }
     .name {
-      flex: 1 1 300px;
+      flex: 1 1 100%;
       min-width: 0;
     }
     .name p {
@@ -236,6 +318,25 @@ import { count } from './words';
       background: var(--surface);
       box-shadow: 0 8px 30px rgb(8 12 12 / 18%);
     }
+    @media (max-width: 900px) {
+      .welcome {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .welcome atlas-scene {
+        height: 220px;
+      }
+      article.drawn > :not(atlas-scene) {
+        width: auto;
+      }
+      article.drawn > atlas-scene {
+        position: relative;
+        inset: auto;
+        order: 1;
+        width: auto;
+        height: 220px;
+        margin: 0 -26px -24px;
+      }
+    }
   `,
 })
 export class Applications {
@@ -247,8 +348,29 @@ export class Applications {
   protected readonly chosen = signal<Application | null>(null);
   protected readonly leaving = signal<Application | null>(null);
   protected readonly text = count;
+  protected readonly most = MOST;
+  protected readonly round = Math.round;
+  protected readonly verdicts = VERDICTS;
+  /** A few of each, before there is anything to show. */
+  protected readonly sample = { counts: { WEAK: 7, QUANTUM: 9, WITHDRAWN: 6, UNKNOWN: 6, OK: 9 } };
+  private readonly heaps = new Map<string, { counts: Record<Verdict, number>; busy: boolean }>();
   protected readonly active: (scan: Scan) => boolean = isActive;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('scanning');
+
+  /** Browsers draw only a few 3D pictures at a time, so a long list has them only at its top. */
+  protected drawn(app: Application, i: number): boolean {
+    return i < FEW && !!(app.latest?.counts || (app.current && isActive(app.current)));
+  }
+
+  /** Its findings as a heap. During the first scan nothing is known yet, so rings for "not known" circle. */
+  protected heap(app: Application) {
+    const busy = !!app.current && isActive(app.current);
+    const key = [app.id, app.latest?.id, busy].join();
+    if (!this.heaps.has(key)) {
+      this.heaps.set(key, { busy, counts: app.latest?.counts?.verdicts ?? { WEAK: 0, QUANTUM: 0, WITHDRAWN: 0, UNKNOWN: 24, OK: 0 } });
+    }
+    return this.heaps.get(key)!;
+  }
 
   protected async add(event: Event, folder: string, name: string): Promise<void> {
     event.preventDefault();

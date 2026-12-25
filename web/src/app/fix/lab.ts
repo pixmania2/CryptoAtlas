@@ -3,29 +3,43 @@ import { Component, computed, effect, inject, input, numberAttribute, signal, un
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Head } from '../head';
+import { Hero } from '../hero';
+import type { GatesData } from '../solid/gates';
+import { SceneView } from '../solid/scene';
 import { AtlasState, explain } from '../state';
 import { VerdictMark } from '../verdict';
 import { count } from '../words';
-import { Fixable, isBusy, mark, standing } from './model';
+import { Fixable, isBusy, mark, standing, step } from './model';
 import { OutcomeMark } from './outcome';
 
 /** Every finding that has a recipe, with what happened when it was tried. */
 @Component({
-  imports: [Head, OutcomeMark, RouterLink, VerdictMark],
+  imports: [Head, Hero, OutcomeMark, RouterLink, SceneView, VerdictMark],
   template: `
-    <div class="page">
-      <atlas-head title="Fix lab" [application]="application()" page="fixes" />
+    <atlas-hero [field]="1">
+      <atlas-head class="wide" title="Fix lab" [application]="application()" page="fixes" />
       @if (data.hasValue() && data.value().scanId) {
         @let d = data.value()!;
+        @if (total()) {
+          <p class="big">{{ passed() ? passed() + ' of ' + total() + ' proven' : total() + ' to put to the test' }}</p>
+        }
         <p class="lead">
           {{ total() === 1 ? '1 finding has' : total() + ' findings have' }} a recipe that can change the code by itself. Each one is tried on a temporary copy, in a container, and has to pass six steps.
           @if (d.plans) {
             {{ d.plans === 1 ? '1 more needs' : d.plans + ' more need' }} a person; open a finding in the <a [routerLink]="['/applications', application(), 'inventory']">inventory</a> to read its plan.
           }
         </p>
+        @if (total()) {
+          <atlas-scene kind="gates" [data]="gates()" />
+        }
+      }
+    </atlas-hero>
+    <div class="page">
+      @if (data.hasValue() && data.value().scanId) {
+        @let d = data.value()!;
         @if (untried().length) {
           <p>
-            <button type="button" class="button primary" [disabled]="asking()" (click)="test(untried())">
+            <button [hidden]="!state.may('EDITOR')" type="button" class="button primary" [disabled]="asking()" (click)="test(untried())">
               {{ untried().length === 1 ? 'Test the one that was not tried' : 'Test all ' + untried().length + ' that were not tried' }}
             </button>
           </p>
@@ -50,7 +64,7 @@ import { OutcomeMark } from './outcome';
                       <a [routerLink]="['/fixes', f.id]"><atlas-outcome [outcome]="mark(f)" [text]="standing(f)" /><span class="hidden"> for {{ p.algorithm }} in {{ p.place }}</span></a>
                     }
                     @if (!p.latest || p.latest.status === 'FAILED' || p.latest.status === 'CANCELLED') {
-                      <button type="button" class="button" [disabled]="asking()" (click)="test([p.findingId])">Test<span class="hidden"> the fix for {{ p.algorithm }} in {{ p.place }}</span></button>
+                      <button [hidden]="!state.may('EDITOR')" type="button" class="button" [disabled]="asking()" (click)="test([p.findingId])">Test<span class="hidden"> the fix for {{ p.algorithm }} in {{ p.place }}</span></button>
                     }
                   </div>
                 </li>
@@ -68,6 +82,10 @@ import { OutcomeMark } from './outcome';
       display: grid;
       gap: 6px;
     }
+    h2 {
+      font: 800 22px/1.15 var(--display);
+      letter-spacing: -0.02em;
+    }
     ul {
       margin: 6px 0 0;
       padding: 4px 18px;
@@ -82,6 +100,12 @@ import { OutcomeMark } from './outcome';
       min-height: 48px;
       padding: 7px 0;
       border-bottom: 1px solid var(--line);
+    }
+    li atlas-verdict {
+      transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+    }
+    li:hover atlas-verdict {
+      transform: scale(1.5) rotate(12deg);
     }
     li:last-child {
       border-bottom: 0;
@@ -115,10 +139,22 @@ export class FixLabPage {
   protected readonly asking = signal(false);
   protected readonly problem = signal('');
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly data = httpResource<Fixable>(() => `/api/applications/${this.application()}/fixable`);
   private readonly places = computed(() => (this.data.hasValue() ? this.data.value().groups.flatMap((g) => g.places) : []));
   protected readonly total = computed(() => this.places().length);
+  protected readonly passed = computed(() => this.places().filter((p) => p.latest?.result === 'PASSED').length);
+  /** Which gate stopped a fix is on its own page. Here it lies beside them. */
+  protected readonly gates = computed<GatesData>(
+    () => ({
+      gates: [],
+      tries: this.places().map(({ verdict, latest }) => {
+        const passed = latest?.result === 'PASSED';
+        return { verdict, through: passed ? 6 : isBusy(latest) ? step(latest!) : 0, trying: latest?.status === 'RUNNING', stuck: latest?.status === 'DONE' && !passed };
+      }),
+    }),
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
   protected readonly untried = computed(() => this.places().filter((p) => !p.latest).map((p) => p.findingId));
 
   constructor() {

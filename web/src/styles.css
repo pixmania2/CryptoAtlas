@@ -129,6 +129,11 @@ select {
   color: inherit;
 }
 
+/* What the signed-in role may not do is left out. */
+[hidden] {
+  display: none !important;
+}
+
 .button {
   display: inline-flex;
   align-items: center;

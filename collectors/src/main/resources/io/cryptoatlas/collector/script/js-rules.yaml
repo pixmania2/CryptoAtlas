@@ -1,0 +1,157 @@
+# What counts as cryptography in JavaScript and TypeScript code. docs/engine.md explains the format, and
+# python-rules.yaml has a short key to it. "webcrypto" stands for the crypto object that browsers have.
+
+calls:
+  # Node
+  - {id: js-node-hash, call: "crypto.(createHash|hash|Hash)", name: "0", scheme: openSslDigest}
+  - {id: js-node-hmac, call: "crypto.(createHmac|Hmac)", name: "0", scheme: mac, template: "Hmac{}"}
+  - {id: js-node-cipher, call: "crypto.(createCipheriv|createDecipheriv|createCipher|createDecipher)", name: "0", scheme: openSslCipher}
+  - {id: js-node-sign, call: "crypto.(createSign|createVerify)", name: "0", scheme: openSslSignature}
+  - {id: js-node-sign, call: "crypto.(sign|verify)", name: "0", scheme: openSslSignature}
+  - {id: js-node-key, call: "crypto.(generateKeyPair|generateKeyPairSync|generateKey|generateKeySync)", name: "0", size: 1.modulusLength|1.length|1.primeLength, curve: 1.namedCurve, scheme: nodeKey}
+  - {id: js-node-pbkdf2, call: "crypto.(pbkdf2|pbkdf2Sync)", name: "4", default: sha1, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: js-node-hkdf, call: "crypto.(hkdf|hkdfSync)", name: "0", scheme: kdf, template: "HKDF-{}"}
+  - {id: js-node-scrypt, call: "crypto.(scrypt|scryptSync)", value: scrypt, scheme: password}
+  - {id: js-node-argon2, call: "crypto.(argon2|argon2Sync)", value: Argon2, scheme: password}
+  - {id: js-node-ecdh, call: crypto.createECDH, value: ECDH, curve: "0", scheme: keyAgreement}
+  - {id: js-node-dh, call: crypto.createDiffieHellman, value: DH, size: "0", scheme: keyAgreement}
+  - {id: js-node-dh, call: "crypto.(getDiffieHellman|createDiffieHellmanGroup)", name: "0", scheme: dhGroup}
+  - {id: js-node-encrypt, call: "crypto.(publicEncrypt|privateDecrypt)", name: 0.padding, default: OAEP, scheme: rsaEncryption}
+  - {id: js-node-encrypt, call: "crypto.(privateEncrypt|publicDecrypt)", name: 0.padding, default: PKCS1v15, scheme: rsaEncryption}
+  # TLS in Node
+  - {id: js-tls-version, call: "(tls|https).(createServer|connect|createSecureContext|request|get|Agent)", name: 0.minVersion|1.minVersion|2.minVersion, scheme: sslVersion, quiet: true}
+  - {id: js-tls-version, call: "(tls|https).(createServer|connect|createSecureContext|request|get|Agent)", name: 0.maxVersion|1.maxVersion|2.maxVersion, scheme: sslVersion, quiet: true}
+  - {id: js-tls-version, call: "(tls|https).(createServer|connect|createSecureContext|request|get|Agent)", name: 0.secureProtocol|1.secureProtocol|2.secureProtocol, scheme: sslVersion, quiet: true}
+  - {id: js-tls-suites, call: "(tls|https).(createServer|connect|createSecureContext|request|get|Agent)", name: 0.ciphers|1.ciphers|2.ciphers, scheme: cipherList, quiet: true}
+  - {id: js-tls-group, call: "(tls|https).(createServer|connect|createSecureContext|request|get|Agent)", name: 0.ecdhCurve|1.ecdhCurve|2.ecdhCurve, scheme: groupList, quiet: true}
+  - {id: js-tls-suites, call: "(http2.createSecureServer|spdy.createServer)", name: 0.ciphers, scheme: cipherList, quiet: true}
+  - {id: js-tls-version, call: "(http2.createSecureServer|spdy.createServer)", name: 0.minVersion, scheme: sslVersion, quiet: true}
+  # Web Crypto
+  - {id: js-webcrypto-digest, call: webcrypto.subtle.digest, name: 0.name|0, scheme: openSslDigest}
+  - {id: js-webcrypto-key, call: webcrypto.subtle.generateKey, name: 0.name|0, size: 0.modulusLength|0.length, curve: 0.namedCurve, digest: 0.hash.name|0.hash, scheme: webCrypto}
+  - {id: js-webcrypto-key, call: webcrypto.subtle.importKey, name: 2.name|2, size: 2.length, curve: 2.namedCurve, digest: 2.hash.name|2.hash, scheme: webCrypto}
+  - {id: js-webcrypto-use, call: "webcrypto.subtle.(sign|verify|encrypt|decrypt)", name: 0.name|0, digest: 0.hash.name|0.hash, scheme: webCrypto}
+  - {id: js-webcrypto-derive, call: "webcrypto.subtle.(deriveKey|deriveBits)", name: 0.name|0, digest: 0.hash.name|0.hash, scheme: webCrypto}
+  - {id: js-webcrypto-derive, call: webcrypto.subtle.deriveKey, name: 2.name, size: 2.length, scheme: webCrypto, quiet: true}
+  - {id: js-webcrypto-wrap, call: "webcrypto.subtle.(wrapKey|unwrapKey)", name: 3.name|3, scheme: webCrypto}
+  # CryptoJS
+  - {id: js-cryptojs-hash, call: "crypto-js.(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA3|RIPEMD160)", value: $name, scheme: cryptoJsDigest}
+  - {id: js-cryptojs-hash, call: "crypto-js/(md5|sha1|sha224|sha256|sha384|sha512|sha3|ripemd160)", value: $name, scheme: cryptoJsDigest}
+  - {id: js-cryptojs-hash, call: "crypto-js.[]", name: "0", scheme: cryptoJsDigest, quiet: true}
+  - {id: js-cryptojs-mac, call: "crypto-js.(HmacMD5|HmacSHA1|HmacSHA224|HmacSHA256|HmacSHA384|HmacSHA512|HmacRIPEMD160)", value: $name, scheme: mac}
+  - {id: js-cryptojs-mac, call: "crypto-js/hmac-(md5|sha1|sha256|sha384|sha512)", value: $name, scheme: cryptoJsMac}
+  - {id: js-cryptojs-mac, call: crypto-js.algo.HMAC.create, name: "0", scheme: mac, template: "Hmac{}"}
+  - {id: js-cryptojs-hash, call: "crypto-js.algo.(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA3|RIPEMD160)", value: $name, scheme: cryptoJsDigest, part: silent}
+  - {id: js-cryptojs-hash, call: "crypto-js.algo.(MD5|SHA1|SHA224|SHA256|SHA384|SHA512|SHA3|RIPEMD160).create", value: $owner, scheme: cryptoJsDigest}
+  - {id: js-cryptojs-cipher, call: "crypto-js.(AES|DES|TripleDES|RC4|Rabbit|RC4Drop|Blowfish).(encrypt|decrypt)", value: $owner, mode: 2.mode, scheme: cryptoJsCipher}
+  - {id: js-cryptojs-cipher, call: "crypto-js/aes.(encrypt|decrypt)", value: AES, mode: 2.mode, scheme: cryptoJsCipher}
+  - {id: js-cryptojs-cipher, call: "crypto-js/tripledes.(encrypt|decrypt)", value: TripleDES, mode: 2.mode, scheme: cryptoJsCipher}
+  - {id: js-cryptojs-kdf, call: crypto-js.PBKDF2, name: 2.hasher, default: SHA256, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: js-cryptojs-kdf, call: crypto-js.EvpKDF, value: EvpKDF, digest: 2.hasher, scheme: password}
+  # Forge
+  - {id: js-forge-hash, call: "node-forge.md.(md5|sha1|sha256|sha384|sha512).create", value: $owner, scheme: openSslDigest, part: true}
+  - {id: js-forge-mac, call: "node-forge.hmac.create().start", name: "0", scheme: mac, template: "Hmac{}"}
+  - {id: js-forge-cipher, call: "node-forge.cipher.(createCipher|createDecipher)", name: "0", scheme: forgeCipher}
+  - {id: js-forge-key, call: "node-forge.pki.rsa.(generateKeyPair|createKeyPairGenerationState)", value: RSA, size: 0.bits|0, scheme: publicKey}
+  - {id: js-forge-key, call: "node-forge.pki.ed25519.(generateKeyPair|sign|verify)", value: Ed25519, scheme: publicKey}
+  - {id: js-forge-kdf, call: "node-forge.(pkcs5.pbkdf2|pbkdf2)", name: "4", default: sha1, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: js-forge-cert, call: "node-forge.pki.createCertificate().sign", name: "1", default: sha1, scheme: signature, template: "{}withRSA"}
+  # Tokens
+  - {id: js-jsonwebtoken, call: "jsonwebtoken.sign", name: 2.algorithm, default: HS256, scheme: jose}
+  - {id: js-jsonwebtoken, call: "jsonwebtoken.verify", name: 2.algorithms, scheme: jose}
+  - {id: js-jose, call: "jose.(SignJWT|CompactSign|FlattenedSign|GeneralSign)().setProtectedHeader", name: 0.alg, scheme: jose}
+  - {id: js-jose, call: "jose.(EncryptJWT|CompactEncrypt|FlattenedEncrypt)().setProtectedHeader", name: 0.alg, scheme: jose}
+  - {id: js-jose, call: "jose.(EncryptJWT|CompactEncrypt|FlattenedEncrypt)().setProtectedHeader", name: 0.enc, scheme: jose, quiet: true}
+  - {id: js-jose, call: "jose.(generateKeyPair|generateSecret|importPKCS8|importSPKI|importX509)", name: "0|1", scheme: jose}
+  - {id: js-jose, call: "jose.(jwtVerify|compactVerify)", name: 2.algorithms, scheme: jose, quiet: true}
+  - {id: js-jws, call: "jws.sign", name: 0.header.alg, scheme: jose}
+  - {id: js-jws, call: "jws.verify", name: "1", scheme: jose}
+  - {id: js-jwa, call: jwa, name: "0", scheme: jose}
+  - {id: js-jwt-simple, call: "jwt-simple.encode", name: "2", default: HS256, scheme: jose}
+  - {id: js-jwt-simple, call: "jwt-simple.decode", name: "3", scheme: jose, quiet: true}
+  - {id: js-express-jwt, call: "(express-jwt|express-jwt.expressjwt|express-jwt.expressJwt)", name: 0.algorithms, scheme: jose, quiet: true}
+  - {id: js-koa-jwt, call: "koa-jwt", name: 0.algorithms, scheme: jose, quiet: true}
+  - {id: js-fast-jwt, call: "fast-jwt.createSigner", name: 0.algorithm, scheme: jose, quiet: true}
+  - {id: js-nest-jwt, call: "@nestjs/jwt.JwtModule.(register|registerAsync)", name: 0.signOptions.algorithm, scheme: jose, quiet: true}
+  # Passwords
+  - {id: js-bcrypt, call: "(bcrypt|bcryptjs|bcrypt-nodejs|@node-rs/bcrypt|bcrypt-ts).(hash|hashSync|compare|compareSync)", value: bcrypt, scheme: password}
+  - {id: js-argon2, call: "(argon2|@node-rs/argon2|argon2-browser).(hash|verify)", value: Argon2, scheme: password}
+  - {id: js-scrypt, call: "(scrypt-js.scrypt|scrypt-js.syncScrypt|scrypt-js|scryptsy)", value: scrypt, scheme: password}
+  - {id: js-pbkdf2, call: "pbkdf2.(pbkdf2|pbkdf2Sync)", name: "4", default: sha1, scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  # Small hash packages
+  - {id: js-hash-package, call: "(md5|blueimp-md5|js-md5|js-md5.md5|md5.js|spark-md5.hash|spark-md5|ts-md5.Md5.hashStr|ts-md5.Md5.hashAsciiStr|ts-md5.Md5|md5-hex|crypto-md5|spark-md5.ArrayBuffer|spark-md5.ArrayBuffer.hash|md5-file|md5-file.sync)", value: MD5, scheme: digest}
+  - {id: js-hash-package, call: "(sha1|js-sha1|js-sha1.sha1|sha-1|git-sha1|hash-sum|string-hash-sha1)", value: SHA-1, scheme: digest}
+  - {id: js-hash-package, call: "(js-sha256|js-sha256.sha256|sha256|fast-sha256|fast-sha256.hash|hash.js.sha256|crypto-hash.sha256)", value: SHA-256, scheme: digest}
+  - {id: js-hash-package, call: "(js-sha512|js-sha512.sha512|sha512|hash.js.sha512|crypto-hash.sha512)", value: SHA-512, scheme: digest}
+  - {id: js-hash-package, call: "(js-sha3.sha3_256|js-sha3.sha3_512|js-sha3.sha3_384|js-sha3.sha3_224)", value: $name, scheme: openSslDigest}
+  - {id: js-hash-package, call: "(sha.js|create-hash)", name: "0", scheme: openSslDigest}
+  - {id: js-hash-package, call: "hash.js.(sha1|sha224|sha384|ripemd160)", value: $name, scheme: openSslDigest}
+  - {id: js-hash-package, call: "create-hmac", name: "0", scheme: mac, template: "Hmac{}"}
+  - {id: js-hash-package, call: "object-hash", name: 1.algorithm, default: sha1, scheme: openSslDigest}
+  - {id: js-hash-package, call: "object-hash.(MD5|sha1|keysMD5)", value: $name, scheme: objectHash}
+  - {id: js-hash-package, call: "hasha.(hash|hashSync|hashFile)", name: 1.algorithm, default: sha512, scheme: openSslDigest}
+  - {id: js-hash-package, call: "browserify-aes.(createCipheriv|createDecipheriv)", name: "0", scheme: openSslCipher}
+  - {id: js-aes-package, call: "aes-js.ModeOfOperation.ecb", value: AES/ECB/NoPadding, scheme: cipher}
+  - {id: js-aes-package, call: "aes-js.ModeOfOperation.cbc", value: AES/CBC/NoPadding, scheme: cipher}
+  - {id: js-aes-package, call: "aes-js.ModeOfOperation.ctr", value: AES/CTR/NoPadding, scheme: cipher}
+  # Noble
+  - {id: js-noble-hash, call: "@noble/hashes/(sha256|sha2|sha512|sha1|legacy|sha3|blake2b|blake2|blake3|ripemd160).(md5|sha1|sha224|sha256|sha384|sha512|sha3_224|sha3_256|sha3_384|sha3_512|blake2b|blake2s|blake3|ripemd160)", value: $name, scheme: openSslDigest, part: true}
+  - {id: js-noble-hash, call: "@noble/hashes/hmac.hmac", name: "0", scheme: mac, template: "Hmac{}"}
+  - {id: js-noble-hash, call: "@noble/hashes/pbkdf2.(pbkdf2|pbkdf2Async)", name: "0", scheme: secretKeyFactory, template: "PBKDF2WithHmac{}"}
+  - {id: js-noble-hash, call: "@noble/hashes/hkdf.hkdf", name: "0", scheme: kdf, template: "HKDF-{}"}
+  - {id: js-noble-hash, call: "@noble/hashes/scrypt.(scrypt|scryptAsync)", value: scrypt, scheme: password}
+  - {id: js-noble-hash, call: "@noble/hashes/argon2.(argon2id|argon2i|argon2d)", value: Argon2, scheme: password}
+  - {id: js-noble-curve, call: "@noble/curves/(secp256k1|abstract/secp256k1).secp256k1.(sign|verify|getSharedSecret|getPublicKey)", value: secp256k1, scheme: ecdsaCurve}
+  - {id: js-noble-curve, call: "@noble/curves/(p256|nist).p256.(sign|verify|getSharedSecret|getPublicKey)", value: P-256, scheme: ecdsaCurve}
+  - {id: js-noble-curve, call: "@noble/curves/(p384|nist).p384.(sign|verify|getSharedSecret|getPublicKey)", value: P-384, scheme: ecdsaCurve}
+  - {id: js-noble-curve, call: "@noble/curves/(ed25519).ed25519.(sign|verify|getPublicKey)", value: Ed25519, scheme: publicKey}
+  - {id: js-noble-curve, call: "@noble/curves/(ed25519).x25519.(getSharedSecret|getPublicKey|scalarMult)", value: X25519, scheme: publicKey}
+  - {id: js-noble-curve, call: "@noble/(ed25519).(sign|verify|getPublicKey|signAsync|verifyAsync|getPublicKeyAsync)", value: Ed25519, scheme: publicKey}
+  - {id: js-noble-curve, call: "@noble/(secp256k1).(sign|verify|getPublicKey|signAsync|getSharedSecret)", value: secp256k1, scheme: ecdsaCurve}
+  - {id: js-noble-pq, call: "@noble/post-quantum/ml-kem.ml_kem(512|768|1024).(keygen|encapsulate|decapsulate)", value: $owner, scheme: noblePq}
+  - {id: js-noble-pq, call: "@noble/post-quantum/ml-dsa.ml_dsa(44|65|87).(keygen|sign|verify)", value: $owner, scheme: noblePq}
+  - {id: js-noble-pq, call: "@noble/post-quantum/slh-dsa.(slh_dsa_sha2_128f|slh_dsa_sha2_128s|slh_dsa_sha2_192f|slh_dsa_sha2_192s|slh_dsa_sha2_256f|slh_dsa_sha2_256s|slh_dsa_shake_128f|slh_dsa_shake_128s|slh_dsa_shake_192f|slh_dsa_shake_192s|slh_dsa_shake_256f|slh_dsa_shake_256s).(keygen|sign|verify)", value: SLH-DSA, scheme: signature}
+  - {id: js-noble-cipher, call: "@noble/ciphers/(aes|webcrypto).(gcm|cbc|ctr|ecb|siv)", value: $name, scheme: aesMode}
+  - {id: js-noble-cipher, call: "@noble/ciphers/chacha.(chacha20poly1305|xchacha20poly1305)", value: ChaCha20-Poly1305, scheme: cipher}
+  # Curves and other public key packages
+  - {id: js-elliptic, call: "elliptic.ec", value: EC, curve: "0", scheme: publicKey}
+  - {id: js-elliptic, call: "elliptic.eddsa", name: "0", scheme: publicKey}
+  - {id: js-secp256k1, call: "secp256k1.(ecdsaSign|ecdsaVerify|publicKeyCreate|ecdh|sign|verify)", value: secp256k1, scheme: ecdsaCurve}
+  - {id: js-node-rsa, call: node-rsa, value: RSA, size: 0.b, scheme: publicKey}
+  - {id: js-node-rsa, call: "node-rsa().generateKeyPair", value: RSA, size: "0", scheme: publicKey}
+  - {id: js-jsencrypt, call: "(jsencrypt|jsencrypt.JSEncrypt)", value: RSA, size: 0.default_key_size, scheme: publicKey}
+  - {id: js-jsrsasign, call: "(jsrsasign.KJUR.crypto.Signature|jsrsasign.crypto.Signature)", name: 0.alg, scheme: signature}
+  - {id: js-jsrsasign, call: "(jsrsasign.KJUR.crypto.MessageDigest|jsrsasign.crypto.MessageDigest)", name: 0.alg, scheme: digest}
+  - {id: js-jsrsasign, call: "(jsrsasign.KJUR.crypto.Mac|jsrsasign.crypto.Mac)", name: 0.alg, scheme: mac}
+  - {id: js-jsrsasign, call: "jsrsasign.KEYUTIL.generateKeypair", name: "0", size: "1", curve: "1", scheme: publicKey}
+  - {id: js-jsrsasign, call: "jsrsasign.KJUR.jws.JWS.sign", name: "0", scheme: jose}
+  - {id: js-nacl, call: "tweetnacl.(sign|sign.keyPair|sign.detached|sign.open|sign.keyPair.fromSeed|sign.keyPair.fromSecretKey|sign.detached.verify)", value: Ed25519, scheme: publicKey}
+  - {id: js-nacl, call: "tweetnacl.(box|box.keyPair|box.before|box.open|scalarMult|box.keyPair.fromSecretKey)", value: X25519, scheme: publicKey}
+  - {id: js-nacl, call: "tweetnacl.(secretbox|secretbox.open)", value: Salsa20, scheme: cipher}
+  - {id: js-nacl, call: "tweetnacl.hash", value: SHA-512, scheme: digest}
+  - {id: js-sodium, call: "(libsodium-wrappers|libsodium-wrappers-sumo|sodium-native|libsodium).(crypto_sign_keypair|crypto_sign_detached|crypto_sign|crypto_sign_verify_detached|crypto_sign_seed_keypair)", value: Ed25519, scheme: publicKey}
+  - {id: js-sodium, call: "(libsodium-wrappers|libsodium-wrappers-sumo|sodium-native|libsodium).(crypto_box_keypair|crypto_box_easy|crypto_box_seal|crypto_box_seal_open|crypto_kx_keypair|crypto_scalarmult|crypto_box_open_easy)", value: X25519, scheme: publicKey}
+  - {id: js-sodium, call: "(libsodium-wrappers|libsodium-wrappers-sumo|sodium-native|libsodium).(crypto_secretbox_easy|crypto_secretbox_open_easy)", value: Salsa20, scheme: cipher}
+  - {id: js-sodium, call: "(libsodium-wrappers|libsodium-wrappers-sumo|sodium-native|libsodium).(crypto_pwhash|crypto_pwhash_str)", value: Argon2, scheme: password}
+  - {id: js-sjcl, call: "sjcl.(encrypt|decrypt)", value: AES/CCM/NoPadding, scheme: cipher}
+  - {id: js-sjcl, call: "sjcl.hash.(sha1|sha256|sha512|ripemd160).hash", value: $owner, scheme: openSslDigest}
+  - {id: js-sjcl, call: "sjcl.misc.pbkdf2", value: PBKDF2WithHmacSHA256, scheme: secretKeyFactory}
+  - {id: js-pulumi-key, call: "@pulumi/tls.PrivateKey", name: 1.algorithm, size: 1.rsaBits, curve: 1.ecdsaCurve, scheme: publicKey}
+  - {id: js-openpgp, call: "openpgp.generateKey", name: 0.type, size: 0.rsaBits, curve: 0.curve, default: ecc, scheme: openPgp}
+  - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.kex, scheme: ssh, quiet: true}
+  - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.cipher, scheme: ssh, quiet: true}
+  - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.serverHostKey, scheme: ssh, quiet: true}
+  - {id: js-ssh2, call: "ssh2.Client().connect", name: 0.algorithms.hmac, scheme: ssh, quiet: true}
+  - {id: js-cookie-session, call: "keygrip", name: "1", default: sha1, scheme: mac, template: "Hmac{}"}
+
+  - {id: js-one-time-code, call: "otpauth.(TOTP|HOTP)", name: 0.algorithm, default: SHA1, scheme: mac, template: "Hmac{}"}
+  - {id: js-one-time-code, call: "speakeasy.(totp|hotp|totp.verify|hotp.verify)", name: 0.algorithm, default: SHA1, scheme: mac, template: "Hmac{}"}
+  - {id: js-one-time-code, call: "otplib.authenticator.(generate|check|verify)", value: HmacSHA1, scheme: mac}
+  - {id: js-one-time-code, call: "notp.(totp|hotp).(gen|verify)", value: HmacSHA1, scheme: mac}
+  - {id: js-apache-md5, call: apache-md5, value: MD5, scheme: openSslDigest}
+
+constants:
+  - {id: js-node-encrypt, constant: "crypto.constants.RSA_PKCS1_PADDING", value: PKCS1v15, scheme: rsaEncryption, part: silent}
+  - {id: js-node-encrypt, constant: "crypto.constants.RSA_PKCS1_OAEP_PADDING", value: OAEP, scheme: rsaEncryption, part: silent}
+  - {id: js-node-encrypt, constant: "crypto.constants.RSA_NO_PADDING", value: NONE, scheme: rsaEncryption, part: silent}
+  - {id: js-cryptojs-mode, constant: "crypto-js.mode.(ECB|CBC|CFB|CTR|OFB|CTRGladman)", value: $name, scheme: blockCipher, part: silent}

@@ -14,7 +14,7 @@ const complaints: string[] = [];
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1536, height: 864 } }); // axe needs one of its own
   page = await context.newPage();
-  page.on('console', (m) => m.type() === 'error' && !m.text().includes('400 (') && complaints.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !/40[01] \(/.test(m.text()) && complaints.push(m.text()));
   page.on('pageerror', (e) => complaints.push(e.message));
 });
 
@@ -151,6 +151,25 @@ test('shows why a finding is believed', async () => {
   await accessible();
 });
 
+test('shows what a language model would get before anything is sent', async () => {
+  const { model } = await (await page.request.get('/api/ai')).json();
+  test.skip(!model, 'needs a language model; docs/ai.md says how to choose one');
+  test.setTimeout(700_000); // a model without a graphics card is slow
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await page.getByLabel('Search').fill('.py MD5');
+  await page.locator('tbody a').first().click();
+  await page.getByRole('button', { name: 'Let AI explain this' }).click();
+  await page.getByText('Read all of it').click();
+  await expect(page.getByText('Verdict: broken or too weak today')).toBeVisible();
+  await accessible();
+  await page.getByRole('button', { name: 'Send it' }).click();
+  await expect(page.getByText('has not checked it')).toBeVisible({ timeout: 600_000 });
+  await accessible();
+  await page.getByRole('button', { name: 'Let AI draft a change' }).click();
+  await expect(page.getByRole('button', { name: 'Send it and test the draft' })).toBeVisible();
+  await accessible();
+});
+
 test('shows on the map what a certificate change can affect', async () => {
   await page.goto('/');
   await page.getByRole('article', { name: NAME }).getByRole('link', { name: 'Open the map' }).click();
@@ -280,17 +299,87 @@ test('plans the work, answers what-if questions and compares plans', async () =>
   await expect(page.getByRole('row', { name: /^Small team/ })).toHaveCount(0);
 });
 
+test('replays the past and compares any two moments', async () => {
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'Uses of cryptography over time' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Scan \d+, / })).toHaveCount(1);
+  await page.getByLabel('Look at').selectOption('COMMITS');
+  await page.getByRole('button', { name: 'Replay the past' }).click();
+  await expect(page.getByRole('button', { name: 'Replay again' })).toBeVisible({ timeout: 100_000 });
+  const columns = page.locator('atlas-timeline button');
+  expect(await columns.count()).toBeGreaterThan(1);
+  await expect(page.getByText(/^\d+ came, \d+ went/)).toBeVisible();
+  await accessible();
+
+  await columns.first().click();
+  await expect(columns.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('');
+  await expect(page.getByText(/, commit [0-9a-f]{10}: /).first()).toBeVisible();
+  await expect(page.getByText('The gate stops it').first()).toBeVisible();
+  await page.getByText('Show the numbers as a table').click();
+  await expect(page.getByRole('region', { name: 'Numbers for each moment' }).getByRole('row')).toHaveCount((await columns.count()) + 1);
+  await accessible();
+  await page.goBack();
+});
+
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes')]) {
+  for (const path of ['/', '/map', '/activity', '/team', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes'), page.url().replace('planner', 'coverage'), page.url().replace('planner', 'history'), page.url().replace('planner', 'inventory')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
-    if (path.includes('applications') && !path.endsWith('results')) {
+    if (path.includes('applications') && !/(results|inventory)$/.test(path)) {
       await expect(page.locator('.lead')).toBeVisible();
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('main')!.scrollWidth))).toBeLessThanOrEqual(390);
   }
   await page.setViewportSize({ width: 1536, height: 864 });
+});
+
+test('turns the login on, gives each role its own work, and turns it off again', async () => {
+  test.skip((await (await page.request.get('/api/session')).json()).team, 'this server already has accounts');
+  const password = 'correct horse battery';
+  await page.goto('/team');
+  await accessible();
+  await page.getByLabel('Name', { exact: true }).fill('ada');
+  await page.getByLabel('Password, at least 12 characters', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Turn the login on' }).click();
+  await expect(page.getByText('You are ada')).toBeVisible();
+  try {
+    await page.getByLabel('Name', { exact: true }).fill('vera');
+    await page.getByLabel('Password, at least 12 characters', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Add the account' }).click();
+    await expect(page.getByRole('row', { name: /vera/ })).toBeVisible();
+    await page.getByLabel('What is it for?').fill('assistant');
+    await page.getByRole('button', { name: 'Make a token' }).click();
+    await expect(page.getByText(/^atlas_/)).toBeVisible();
+    await accessible();
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Map' })).toHaveCount(0);
+    await accessible();
+    await page.getByLabel('Name').fill('vera');
+    await page.getByLabel('Password').fill('not her password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('link', { name: 'Applications' }).click();
+    const card = page.getByRole('article', { name: NAME });
+    await expect(card.getByRole('link', { name: 'See the results' })).toBeVisible();
+    await expect(card.getByRole('button')).toHaveCount(0);
+  } finally {
+    await page.request.post('/api/session', { data: { name: 'ada', password } });
+    // Leaves no login behind when something failed half way. The last account is the one that is signed in.
+    const accounts: { id: number; name: string }[] = await (await page.request.get('/api/accounts')).json();
+    for (const a of accounts.filter((a) => a.name !== 'ada')) {
+      await page.request.delete(`/api/accounts/${a.id}`);
+    }
+  }
+  await page.goto('/team');
+  await page.getByRole('button', { name: 'Remove ada' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('Only you, for now')).toBeVisible();
 });
 
 test('removes the application after asking', async () => {

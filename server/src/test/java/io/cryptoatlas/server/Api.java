@@ -12,10 +12,6 @@ import java.net.http.HttpResponse;
 /** Talks to the server the way the web app and the workers do. */
 final class Api {
 
-    static {
-        System.setProperty("jdk.httpclient.allowRestrictedHeaders", "host");
-    }
-
     static final JsonMapper JSON = JsonMapper.builder().build();
     static final String TOKEN = "test-token";
 

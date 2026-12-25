@@ -2,32 +2,41 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, numberAttribute, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { Hero } from '../hero';
+import type { GatesData } from '../solid/gates';
+import { SceneView } from '../solid/scene';
 import { AtlasState, explain } from '../state';
-import { FixDetail, isBusy } from './model';
+import { FixDetail, Fixable, Outcome, isBusy, step } from './model';
 import { OutcomeMark } from './outcome';
 import { WrittenPlanCard } from './plan';
 
 /** Does the fix work? One try of a fix, with the result of every check and the change itself. */
 @Component({
-  imports: [OutcomeMark, RouterLink, WrittenPlanCard],
+  imports: [Hero, OutcomeMark, RouterLink, SceneView, WrittenPlanCard],
   template: `
+    @if (detail.hasValue()) {
+      @let f = detail.value()!.fix;
+      <atlas-hero [field]="1">
+        <a class="back" [routerLink]="['/applications', f.applicationId, 'fixes']">Back to the fix lab</a>
+        <h1 class="big">{{ f.title }}</h1>
+        <p class="lead">
+          <a [routerLink]="['/applications', f.applicationId, 'findings', f.findingId]">{{ f.algorithm }}</a> in <span class="mono">{{ f.place }}</span>, {{ f.application }}
+        </p>
+        @if (!detail.value()!.report?.plan) {
+          <atlas-scene kind="gates" [data]="gates()" />
+        }
+      </atlas-hero>
+    }
     <div class="page">
       @if (detail.hasValue()) {
         @let f = detail.value()!.fix;
         @let r = detail.value()!.report;
-        <a class="back" [routerLink]="['/applications', f.applicationId, 'fixes']">Back to the fix lab</a>
-        <header>
-          <h1>{{ f.title }}</h1>
-          <p>
-            <a [routerLink]="['/applications', f.applicationId, 'findings', f.findingId]">{{ f.algorithm }}</a> in <span class="mono">{{ f.place }}</span>, {{ f.application }}
-          </p>
-        </header>
 
         @if (busy()) {
           <div class="panel now">
             <p role="status">{{ f.progress || 'Waiting for its turn' }}</p>
             <p class="quiet">The first try in a project takes longest, because its libraries and the containers have to be downloaded.</p>
-            <button type="button" class="button" (click)="cancel()">Cancel</button>
+            <button [hidden]="!state.may('EDITOR')" type="button" class="button" (click)="cancel()">Cancel</button>
           </div>
         } @else if (f.status === 'FAILED') {
           <p class="problem" role="alert">{{ f.problem }}</p>
@@ -47,7 +56,7 @@ import { WrittenPlanCard } from './plan';
                   @if (f.branch) {
                     <p role="status">Branch <span class="mono">{{ f.branch }}</span> is in your repository. Nothing was checked out, merged or pushed.</p>
                   } @else if (r.commit) {
-                    <button type="button" class="button primary" [disabled]="working()" (click)="branch()">Create a branch</button>
+                    <button [hidden]="!state.may('EDITOR')" type="button" class="button primary" [disabled]="working()" (click)="branch()">Create a branch</button>
                   }
                 }
                 <a [href]="'/api/fixes/' + f.id + '/evidence'" download>Download the evidence</a>
@@ -76,7 +85,7 @@ import { WrittenPlanCard } from './plan';
               <ol class="panel steps">
                 @for (s of r.stages; track s.name) {
                   <li>
-                    <h3><atlas-outcome [outcome]="s.outcome" /> {{ s.name }}</h3>
+                    <h3 [class]="s.outcome"><atlas-outcome [outcome]="s.outcome" /> {{ s.name }}</h3>
                     <p [class.quiet]="s.outcome === 'NOT_RUN'">{{ s.summary }}</p>
                     @if (s.checks.length) {
                       <ul>
@@ -122,13 +131,12 @@ import { WrittenPlanCard } from './plan';
     .back {
       width: fit-content;
     }
-    header,
     section {
       display: grid;
       gap: 10px;
       min-width: 0;
     }
-    header .mono,
+    .lead .mono,
     .detail {
       overflow-wrap: anywhere;
     }
@@ -168,8 +176,26 @@ import { WrittenPlanCard } from './plan';
     .steps > li:last-child {
       border-bottom: 0;
     }
+    .steps h3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font: 800 19px/1.1 var(--display);
+      letter-spacing: -0.01em;
+    }
     .steps h3 atlas-outcome {
-      margin-right: 6px;
+      padding: 7px 9px 9px;
+      border-radius: 50%;
+      background: var(--unknown-soft);
+    }
+    .steps h3.PASSED atlas-outcome {
+      background: var(--ok-soft);
+    }
+    .steps h3.FAILED atlas-outcome {
+      background: var(--weak-soft);
+    }
+    .steps h3.NOT_SHOWN atlas-outcome {
+      background: var(--withdrawn-soft);
     }
     .steps ul {
       display: grid;
@@ -204,10 +230,10 @@ import { WrittenPlanCard } from './plan';
       font: inherit;
     }
     .added {
-      background: light-dark(#dff3ec, #12332c);
+      background: var(--ok-soft);
     }
     .removed {
-      background: light-dark(#fbe4e5, #3d1b1f);
+      background: var(--weak-soft);
     }
     .about {
       color: var(--quiet);
@@ -219,10 +245,23 @@ export class FixPage {
   protected readonly working = signal(false);
   protected readonly problem = signal('');
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly detail = httpResource<FixDetail>(() => `/api/fixes/${this.fix()}`);
   protected readonly busy = computed(() => this.detail.hasValue() && isBusy(this.detail.value().fix));
   private readonly report = computed(() => (this.detail.hasValue() ? this.detail.value().report : null));
+  /** A fix does not say how its finding was judged, but the list of all fixes does. */
+  private readonly lab = httpResource<Fixable>(() => (this.detail.hasValue() ? `/api/applications/${this.detail.value().fix.applicationId}/fixable` : undefined));
+  protected readonly gates = computed<GatesData>(
+    () => {
+      const { fix, report } = this.detail.value()!;
+      const gates = report?.stages.map((s) => s.outcome) ?? Array.from({ length: 6 }, (_, i): Outcome => (isBusy(fix) && i < step(fix) ? 'PASSED' : 'NOT_RUN'));
+      const stop = gates.findIndex((g) => g !== 'PASSED');
+      const through = stop < 0 ? 6 : stop;
+      const places = this.lab.hasValue() ? this.lab.value().groups.flatMap((g) => g.places) : [];
+      return { gates, tries: [{ verdict: places.find((p) => p.findingId === fix.findingId)?.verdict ?? 'WEAK', through, trying: isBusy(fix), stuck: !!report && through < 6 }] };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
   protected readonly seconds = computed(() => Math.round(this.report()?.seconds ?? 0));
   protected readonly headline = computed(() => {
     const r = this.report()!;

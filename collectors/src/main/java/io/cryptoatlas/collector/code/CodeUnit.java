@@ -20,6 +20,8 @@ public final class CodeUnit {
     /** For the body of an enum constant: the enum and the constant. Null for every other class. */
     public String constantOf;
     public String constantName;
+    /** What to call this unit in results, when that is not the last part of its name. */
+    public String label;
 
     public CodeUnit(String name, String path, boolean test) {
         this.name = name;
@@ -35,8 +37,14 @@ public final class CodeUnit {
     public record Constant(String name, List<Expr> args, String body, int line) {
     }
 
-    /** @param configValue text of a Spring {@code @Value} annotation, or null */
-    public record Param(String name, String configValue) {
+    /**
+     * @param configValue text of a Spring {@code @Value} annotation, or null
+     * @param initial     value when the caller gives none, or null
+     */
+    public record Param(String name, String configValue, Expr initial) {
+        public Param(String name, String configValue) {
+            this(name, configValue, null);
+        }
     }
 
     /** @param field true when {@code target} is a field of the enclosing class rather than a local */
@@ -55,6 +63,8 @@ public final class CodeUnit {
         public final List<Expr> sites = new ArrayList<>();
         /** For local and anonymous classes: the method they were written in. */
         public final Method enclosing;
+        /** For languages where a call may leave arguments out or pass them by name. */
+        public boolean flexible;
 
         public Method(CodeUnit owner, String name, List<Param> params, boolean varargs, int line, Method enclosing) {
             this.owner = owner;
@@ -66,12 +76,14 @@ public final class CodeUnit {
         }
 
         public boolean accepts(int argumentCount) {
-            return varargs ? argumentCount >= params.size() - 1 : argumentCount == params.size();
+            return flexible || (varargs ? argumentCount >= params.size() - 1 : argumentCount == params.size());
         }
 
         public String symbol() {
-            String type = owner.name.substring(owner.name.lastIndexOf('.') + 1).replace('$', '.');
-            return name.equals("<clinit>") ? type : type + "#" + (name.equals("<init>") ? "new" : name);
+            String type = owner.label != null ? owner.label : owner.name.substring(owner.name.lastIndexOf('.') + 1).replace('$', '.');
+            int nameless = name.indexOf('~'); // a function without a name goes by the one it was written in
+            String shown = nameless < 0 ? name : name.substring(0, nameless);
+            return shown.equals("<clinit>") ? type : type + "#" + (shown.equals("<init>") ? "new" : shown);
         }
     }
 }

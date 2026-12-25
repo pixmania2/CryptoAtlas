@@ -1,6 +1,7 @@
 package io.cryptoatlas.cli;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.core.Product;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.fix.Evidence;
@@ -147,7 +148,7 @@ final class FixCommand implements Callable<Integer> {
         try {
             return Repository.createBranch(folder, report, parent.resolve("copy"));
         } finally {
-            Repository.delete(parent);
+            Git.delete(parent);
         }
     }
 }

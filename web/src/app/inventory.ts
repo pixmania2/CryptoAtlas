@@ -2,7 +2,9 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, numberAttribute, untracked } from '@angular/core';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { Head } from './head';
-import { Page, Row } from './model';
+import { Hero } from './hero';
+import { Page, Row, Verdict } from './model';
+import { SceneView } from './solid/scene';
 import { AtlasState } from './state';
 import { VerdictMark } from './verdict';
 import { VERDICTS, count, place, wording } from './words';
@@ -21,10 +23,10 @@ const FIRST = 6;
 const STEP = 100;
 
 @Component({
-  imports: [Head, RouterLink, VerdictMark],
+  imports: [Head, Hero, RouterLink, SceneView, VerdictMark],
   template: `
-    <div class="page">
-      <atlas-head title="Inventory" [application]="application()" page="inventory">
+    <atlas-hero [field]="4">
+      <atlas-head class="wide" title="Inventory" [application]="application()" page="inventory">
         @if (scan(); as id) {
           <div class="exports">
             <span class="quiet">Download</span>
@@ -34,11 +36,31 @@ const STEP = 100;
           </div>
         }
       </atlas-head>
+      @if (scan()) {
+        <p class="big number" role="status">
+          @if (shown(); as page) {
+            {{ text2(page.total, 'finding') }}
+          }
+        </p>
+        <fieldset class="verdicts">
+          <legend class="hidden">Verdict</legend>
+          @for (c of choices('verdict'); track c.value) {
+            <label [style.--own]="'var(--' + c.value.toLowerCase() + '-pop)'">
+              <input type="checkbox" [checked]="picked('verdict').includes(c.value)" (change)="toggle('verdict', c.value)" />
+              <atlas-verdict [verdict]="$any(c.value)" />
+              <b class="number">{{ c.count }}</b>
+            </label>
+          }
+        </fieldset>
+        <atlas-scene kind="pit" [data]="heap()" />
+      }
+    </atlas-hero>
+    <div class="page">
 
       @if (scan()) {
         <div class="layout">
           <aside aria-label="Filters">
-            @for (f of filters; track f.key) {
+            @for (f of aside; track f.key) {
               @if (choices(f.key); as options) {
                 @if (options.length > 1 || picked(f.key).length) {
                   <fieldset>
@@ -47,11 +69,7 @@ const STEP = 100;
                       <label>
                         <input type="checkbox" [checked]="picked(f.key).includes(c.value)" (change)="toggle(f.key, c.value)" />
                         <span class="value">
-                          @if (f.key === 'verdict') {
-                            <atlas-verdict [verdict]="$any(c.value)" />
-                          } @else {
-                            {{ word(f.key, c.value) }}
-                          }
+                          {{ word(f.key, c.value) }}
                         </span>
                         <span class="quiet number">{{ c.count }}</span>
                       </label>
@@ -69,11 +87,6 @@ const STEP = 100;
             <div class="tools">
               <label class="hidden" for="search">Search</label>
               <input id="search" class="input" type="search" placeholder="Search algorithms, files, calls" [value]="text() ?? ''" (input)="search($any($event.target).value)" />
-              <p role="status">
-                @if (shown(); as page) {
-                  {{ text2(page.total, 'finding') }}
-                }
-              </p>
               @if (filtered()) {
                 <a [routerLink]="[]" [queryParams]="{}">Clear all filters</a>
               }
@@ -94,7 +107,7 @@ const STEP = 100;
                     </thead>
                     <tbody>
                       @for (row of page.rows; track row.id) {
-                        <tr>
+                        <tr [style.--own]="'var(--' + row.verdict.toLowerCase() + '-pop)'">
                           <td class="what">
                             <a class="algorithm" [routerLink]="['/applications', application(), 'findings', row.id]" queryParamsHandling="preserve">
                               <atlas-verdict [verdict]="row.verdict" [text]="false" />{{ row.algorithm }}
@@ -134,6 +147,52 @@ const STEP = 100;
       display: flex;
       gap: 14px;
       margin-left: auto;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: var(--surface);
+    }
+    .verdicts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .verdicts label {
+      display: grid;
+      gap: 2px;
+      padding: 10px 14px;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      background: var(--surface);
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+    }
+    .verdicts label:hover {
+      transform: translateY(-3px);
+      border-color: var(--own);
+    }
+    .verdicts label:has(:checked) {
+      border-color: var(--ink);
+      background: var(--spot);
+      color: var(--on-spot);
+      --weak: #b3002a;
+      --quantum: #6a2cff;
+      --withdrawn: #9a4a00;
+      --unknown: #0a60a5;
+      --ok: #006c4a;
+    }
+    .verdicts label:has(:focus-visible) {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+    .verdicts input {
+      position: absolute;
+      opacity: 0;
+    }
+    .verdicts b {
+      font: 800 28px/1 var(--display);
+      letter-spacing: -0.02em;
     }
     .layout {
       display: grid;
@@ -216,8 +275,17 @@ const STEP = 100;
     tbody tr:last-child td {
       border-bottom: 0;
     }
+    tbody tr {
+      transition: background-color 0.15s;
+    }
     tbody tr:hover {
-      background: var(--sunk);
+      background: color-mix(in srgb, var(--own) 14%, var(--surface));
+    }
+    .algorithm atlas-verdict {
+      transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+    }
+    tr:hover .algorithm atlas-verdict {
+      transform: scale(1.5) rotate(12deg);
     }
     th {
       color: var(--quiet);
@@ -289,7 +357,8 @@ export class Inventory {
   readonly order = input('verdict', { transform: (v?: string) => v ?? 'verdict' });
   readonly descending = input<string>();
 
-  protected readonly filters = FILTERS;
+  /** The verdict is chosen at the top of the page, and everything else beside the table. */
+  protected readonly aside = FILTERS.filter((f) => f.key !== 'verdict');
   protected readonly first = FIRST;
   protected readonly step = STEP;
   protected readonly columns = [
@@ -341,6 +410,16 @@ export class Inventory {
     source: () => (this.page.hasValue() ? this.page.value() : undefined),
     computation: (now, before) => now ?? before?.value,
   });
+
+  /** What the table lists, as solids. A verdict that is not picked is still offered as a choice, but not in the heap. */
+  protected readonly heap = computed(
+    () => {
+      const picked = this.picked('verdict');
+      const count = (v: Verdict) => (picked.length && !picked.includes(v) ? 0 : (this.shown()?.choices['verdict']?.find((c) => c.value === v)?.count ?? 0));
+      return { counts: Object.fromEntries(VERDICTS.map((v) => [v, count(v)])) as Record<Verdict, number> };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   constructor() {
     effect(() => {

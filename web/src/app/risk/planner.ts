@@ -3,6 +3,8 @@ import { Component, computed, effect, inject, input, linkedSignal, numberAttribu
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Head } from '../head';
+import { Hero } from '../hero';
+import { SceneView } from '../solid/scene';
 import { AtlasState, explain } from '../state';
 import { count } from '../words';
 import { Curve, Line } from './curve';
@@ -12,14 +14,26 @@ import { QDaySlider } from './slider';
 
 /** What to change first, and what happens if something is late, dropped or done by more people. */
 @Component({
-  imports: [Curve, Head, QDaySlider, RouterLink],
+  imports: [Curve, Head, Hero, QDaySlider, RouterLink, SceneView],
   template: `
+    <atlas-hero [field]="2">
+      <atlas-head class="wide" title="Planner" page="planner" [application]="application()" />
+      @if (plan(); as p) {
+        @if (settings()) {
+          @if (p.steps.length) {
+            <p class="big">{{ count(p.steps.length, 'step') }} down in {{ long(p.years) }}</p>
+          }
+          <p class="lead" role="status">{{ lead(p) }}</p>
+          @if (p.steps.length) {
+            <p class="quiet">Each stair is a step of the plan, as wide as its work and as high as the risk that is left. The pane behind shows the risk of today.</p>
+            <atlas-scene kind="stairs" [data]="stairs()" />
+          }
+        }
+      }
+    </atlas-hero>
     <div class="page">
-      <atlas-head title="Planner" page="planner" [application]="application()" />
       @if (plan(); as p) {
         @if (settings(); as s) {
-          <p class="lead" role="status">{{ lead(p) }}</p>
-
           <section>
             <h2>Risk points over time</h2>
             <div class="scroll panel chart"><atlas-curve [lines]="lines()" /></div>
@@ -75,6 +89,7 @@ import { QDaySlider } from './slider';
                         <label class="days"><span class="hidden">Days for {{ step.title }} {{ names(step.parts) }}</span><input class="input number" type="number" min="0" max="10000" step="any" [value]="step.days" (change)="estimate(step, $any($event.target))" /> days</label>
                         <span class="number fall">@if (step.before) {{{ points(step.before) }} to {{ points(step.after) }}<span class="hidden"> risk points</span>} @else {No points}</span>
                       </div>
+                      <span class="when" aria-hidden="true"><span [style.left.%]="(100 * step.start) / p.years" [style.width.%]="(100 * (step.end - step.start)) / p.years"></span></span>
                       <details>
                         <summary>Details<span class="hidden"> of {{ step.title }} {{ names(step.parts) }}</span></summary>
                         <p>{{ step.advice }}</p>
@@ -108,7 +123,7 @@ import { QDaySlider } from './slider';
 
           <section>
             <h2>Compare plans</h2>
-            <form (submit)="keep($event, called)">
+            <form [hidden]="!state.may('EDITOR')" (submit)="keep($event, called)">
               <label class="field">Name for this plan<input #called type="text" maxlength="100" required /></label>
               <button class="button primary">Keep this plan</button>
             </form>
@@ -135,7 +150,7 @@ import { QDaySlider } from './slider';
                         <td class="right actions">
                           <button type="button" class="button plain" [attr.aria-pressed]="against() === o.id" (click)="against.set(against() === o.id ? null : o.id)">{{ against() === o.id ? 'Hide in the chart' : 'Show in the chart' }}<span class="hidden"> for {{ o.name }}</span></button>
                           <button type="button" class="button plain" (click)="load(o.scenario)">Open<span class="hidden"> {{ o.name }}</span></button>
-                          <button type="button" class="button plain" (click)="remove(o)">Remove<span class="hidden"> {{ o.name }}</span></button>
+                          <button [hidden]="!state.may('EDITOR')" type="button" class="button plain" (click)="remove(o)">Remove<span class="hidden"> {{ o.name }}</span></button>
                         </td>
                       </tr>
                     }
@@ -157,8 +172,23 @@ import { QDaySlider } from './slider';
       gap: 12px;
       min-width: 0;
     }
-    .lead {
-      font-size: 16px;
+    .when {
+      position: relative;
+      height: 8px;
+      margin: 4px 0 2px;
+      border-radius: 4px;
+      background: var(--sunk);
+    }
+    .when span {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      min-width: 8px;
+      border-radius: 4px;
+      background: var(--ok-pop);
+      transition:
+        left 0.6s cubic-bezier(0.2, 0.9, 0.3, 1),
+        width 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
     }
     .chart {
       padding: 14px 14px 6px;
@@ -187,8 +217,19 @@ import { QDaySlider } from './slider';
       display: flex;
       align-items: baseline;
       gap: 12px;
-      padding: 12px 18px;
-      border-bottom: 1px solid var(--line);
+      padding: 14px 18px;
+      border-radius: 5px 5px 0 0;
+      background: var(--field-1);
+    }
+    article:nth-of-type(3n + 2) header {
+      background: var(--field-4);
+    }
+    article:nth-of-type(3n) header {
+      background: var(--field-5);
+    }
+    article h3 {
+      font: 800 22px/1 var(--display);
+      letter-spacing: -0.02em;
     }
     ol {
       margin: 0;
@@ -255,7 +296,7 @@ export class PlannerPage {
   protected readonly problem = signal('');
 
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly settings = steady(httpResource<Settings>(() => '/api/assumptions'));
   protected readonly qDay = linkedSignal(() => this.settings()?.assumptions.qDay ?? 2038);
   protected readonly team = signal(20);
@@ -297,6 +338,10 @@ export class PlannerPage {
       all.at(-1)!.steps.push(s);
     }
     return all;
+  });
+  protected readonly stairs = computed(() => {
+    const p = this.plan();
+    return { start: p?.curve[0]?.planned ?? 0, steps: (p?.steps ?? []).map((s) => ({ days: s.days, left: between(p!.curve, s.end) })) };
   });
   protected readonly lines = computed<Line[]>(() => {
     const curve = this.plan()?.curve ?? [];
@@ -433,4 +478,11 @@ export class PlannerPage {
       this.problem.set(explain(e));
     }
   }
+}
+
+/** What the plan leaves at risk at a moment, between the points of its curve. */
+function between(curve: Plan['curve'], years: number): number {
+  const next = Math.max(1, curve.findIndex((p) => p.years >= years));
+  const [a, b] = [curve[next - 1], curve[next]];
+  return a && b ? a.planned + (b.planned - a.planned) * Math.min(1, (years - a.years) / (b.years - a.years)) : (a?.planned ?? 0);
 }

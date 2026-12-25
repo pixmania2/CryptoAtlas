@@ -91,6 +91,13 @@ final class ProjectBuild {
      */
     TestRun before(String module) throws IOException, InterruptedException {
         need(image);
+        if (!docker.hasVolume(volume)) {
+            // A kept result says that its libraries were downloaded, which is no longer true for new storage.
+            Files.deleteIfExists(kept(""));
+            if (module != null) {
+                Files.deleteIfExists(kept(module));
+            }
+        }
         docker.prepare(volume, image);
         boolean parts = module != null && !module.isEmpty();
         if (parts && !Files.exists(kept("")) && Files.exists(kept(module))) {
@@ -111,7 +118,7 @@ final class ProjectBuild {
     }
 
     private Path kept(String built) {
-        return options.home().resolve("before").resolve(hash(String.join("|", copy.tree(), copy.prefix(), image, built)) + ".json");
+        return options.home().resolve("before").resolve(hash(String.join("|", copy.tree(), copy.prefix(), image, volume, built)) + ".json");
     }
 
     /** The same commit always gives the same result, so it is kept. */

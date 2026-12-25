@@ -2,21 +2,41 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, numberAttribute, untracked } from '@angular/core';
 import { ConflictCard } from './conflict';
 import { Head } from './head';
+import { Hero } from './hero';
 import { Coverage } from './model';
 import { AtlasState } from './state';
 import { count } from './words';
 
 @Component({
-  imports: [ConflictCard, Head],
+  imports: [ConflictCard, Head, Hero],
   template: `
-    <div class="page">
-      <atlas-head title="Coverage" [application]="application()" page="coverage" />
+    <atlas-hero [field]="5">
+      <atlas-head class="wide" title="Coverage" [application]="application()" page="coverage" />
       @if (data.hasValue()) {
         @let c = data.value()!.coverage;
-        <p>
-          The newest scan read {{ text(c.filesScanned, 'Java file') }} and {{ text(c.classesScanned, 'compiled class', 'compiled classes') }}.
+        <p class="big">{{ text(c.filesScanned, 'Java file') }} read</p>
+        <p class="lead">
+          The newest scan also read {{ text(c.classesScanned, 'compiled class', 'compiled classes') }}.
           This page lists what it could not see, because an empty result proves nothing without it.
         </p>
+        <ul class="key">
+          @for (k of kinds(); track k.kind) {
+            <li><i [class]="k.kind" aria-hidden="true"></i><b class="number">{{ k.count.toLocaleString('en') }}</b> {{ k.name }}</li>
+          }
+        </ul>
+        @if (tiles().each > 1) {
+          <p class="quiet">Each tile stands for about {{ tiles().each }} files.</p>
+        }
+        <div class="tiles" aria-hidden="true">
+          @for (t of tiles().all; track $index) {
+            <i [class]="t" [style.animation-delay.ms]="$index * tiles().pace"></i>
+          }
+        </div>
+      }
+    </atlas-hero>
+    <div class="page">
+      @if (data.hasValue()) {
+        @let c = data.value()!.coverage;
 
         @if (data.value()!.conflicts.length) {
           <section>
@@ -44,7 +64,7 @@ import { count } from './words';
             @if (c.reducedConfidence.length) {
               <li>
                 <details>
-                  <summary>{{ text(c.reducedConfidence.length, 'file') }} read with less certainty, because a library was not available</summary>
+                  <summary>{{ text(c.reducedConfidence.length, 'file') }} read with less certainty, because a library was not available or part of the file could not be parsed</summary>
                   <p class="mono">@for (f of c.reducedConfidence; track f) {{{ f }}<br />}</p>
                 </details>
               </li>
@@ -86,17 +106,81 @@ import { count } from './words';
     atlas-conflict {
       width: 100%;
     }
-    ul {
+    .key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 20px;
+      padding: 0;
+      font-weight: 500;
+    }
+    .key li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0;
+      border: 0;
+    }
+    i {
+      display: block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+    }
+    .full {
+      background: var(--ink);
+    }
+    .less {
+      background: var(--spot);
+    }
+    .tiles {
+      position: absolute;
+      inset: 84px 32px 32px auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: center;
+      gap: 6px;
+      width: 40%;
+    }
+    .tiles i {
+      flex: none;
+      width: var(--tile, 26px);
+      height: var(--tile, 26px);
+      border-radius: 7px;
+      animation: pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+    }
+    .tiles:has(:nth-child(90)) {
+      --tile: 15px;
+      gap: 4px;
+    }
+    .tiles:not(:has(:nth-child(50))) {
+      --tile: 34px;
+    }
+    @keyframes pop {
+      from {
+        transform: scale(0) rotate(-90deg);
+      }
+    }
+    @media (max-width: 760px) {
+      .tiles {
+        position: static;
+        order: 1;
+        width: auto;
+        padding: 8px 0 20px;
+      }
+    }
+    section ul {
       width: 100%;
       margin: 0;
       padding: 6px 20px;
       list-style: none;
     }
-    li {
+    section li {
       padding: 10px 0;
       border-bottom: 1px solid var(--line);
     }
-    li:last-child {
+    section li:last-child {
       border-bottom: 0;
     }
     summary {
@@ -132,6 +216,22 @@ export class CoveragePage {
   private readonly scan = computed(() => this.state.applications().find((a) => a.id === this.application())?.latest?.id);
   protected readonly data = httpResource<Coverage>(() => (this.scan() ? `/api/scans/${this.scan()}/coverage` : undefined));
   protected readonly unread = computed(() => Object.entries(this.data.hasValue() ? this.data.value().coverage.notScanned : {}));
+  protected readonly kinds = computed(() => {
+    const c = this.data.hasValue() ? this.data.value().coverage : null;
+    const less = c?.reducedConfidence.length ?? 0;
+    return [
+      { kind: 'full', name: 'read in full', count: Math.max(0, (c?.filesScanned ?? 0) - less) },
+      { kind: 'less', name: 'read with less certainty', count: less },
+      { kind: 'unread', name: 'not read', count: (c?.failedFiles.length ?? 0) + this.unread().reduce((n, [, files]) => n + files, 0) },
+    ].filter((k) => k.count > 0);
+  });
+  /** A tile for each file, or for several in a large project. */
+  protected readonly tiles = computed(() => {
+    const total = this.kinds().reduce((n, k) => n + k.count, 0);
+    const each = Math.ceil(total / 240) || 1;
+    const all = this.kinds().flatMap((k) => Array.from({ length: Math.max(1, Math.round(k.count / each)) }, () => k.kind));
+    return { each, all, pace: Math.min(14, 900 / Math.max(1, all.length)) };
+  });
   protected readonly libraries = computed(() =>
     this.data.hasValue() ? [...this.data.value().coverage.libraries].sort((a, b) => b.reached - a.reached || b.calls - a.calls) : [],
   );

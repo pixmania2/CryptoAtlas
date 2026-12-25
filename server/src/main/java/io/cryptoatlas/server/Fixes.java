@@ -1,7 +1,9 @@
 package io.cryptoatlas.server;
 
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.core.model.CodeContext;
 import io.cryptoatlas.core.model.Finding;
+import io.cryptoatlas.fix.Draft;
 import io.cryptoatlas.fix.FixLab;
 import io.cryptoatlas.fix.FixLab.Offer;
 import io.cryptoatlas.fix.FixReport;
@@ -46,8 +48,12 @@ class Fixes {
     record Detail(Fix fix, FixReport report) {
     }
 
-    /** What can be done about one finding. A plan is given at once; a recipe has to be tried first. */
-    record Advice(String recipe, String title, WrittenPlan plan, Fix latest) {
+    /**
+     * What can be done about one finding. A plan is given at once; a recipe has to be tried first.
+     *
+     * @param draft whether a language model may be asked for a change
+     */
+    record Advice(String recipe, String title, WrittenPlan plan, Fix latest, boolean draft) {
     }
 
     record Place(String findingId, String algorithm, String verdict, String place, Fix latest) {
@@ -61,7 +67,7 @@ class Fixes {
     }
 
     /** Work for a worker. */
-    record Job(long fixId, String folder, String findingId, String home) {
+    record Job(long fixId, String folder, String findingId, String home, Draft draft) {
     }
 
     private static final String SELECT = "select f.id, f.application_id, a.name as application, f.finding_id, f.algorithm, f.place, f.recipe, f.title, f.status, "
@@ -114,10 +120,11 @@ class Fixes {
         Finding f = finding(scanId, findingId);
         Fix latest = db.sql(SELECT + "where f.application_id = ? and f.finding_id = ? order by f.id desc limit 1")
                 .params(scans.get(scanId).applicationId(), findingId).query(this::fix).optional().orElse(null);
-        return FixLab.offer(f).map(o -> new Advice(o.recipe(), o.title(), o.recipe() == null ? FixLab.plan(f) : null, latest));
+        return FixLab.offer(f).map(o -> new Advice(o.recipe(), o.title(), o.recipe() == null ? FixLab.plan(f) : null, latest,
+                SourceViewer.isCode(f.location().path()) && mayDraft(scans.get(scanId).applicationId(), f)));
     }
 
-    private Finding finding(long scanId, String findingId) {
+    Finding finding(long scanId, String findingId) {
         return scans.result(scanId).findings().stream().filter(x -> x.id().equals(findingId) && x.context() == CodeContext.PRODUCTION).findFirst()
                 .orElseThrow(() -> Problem.missing("finding"));
     }
@@ -130,10 +137,28 @@ class Fixes {
         Scans.Scan scan = scans.latest(applicationId).stream().findFirst().orElseThrow(() -> Problem.conflict("Scan " + application.name() + " first."));
         Finding f = finding(scan.id(), findingId);
         Offer offer = FixLab.offer(f).filter(o -> o.recipe() != null).orElseThrow(() -> Problem.invalid("There is no recipe for this finding, only a written plan."));
+        return add(application, f, offer.recipe(), offer.title(), null);
+    }
+
+    /** Whether a language model may be asked: only where no recipe can do it. */
+    boolean mayDraft(long applicationId, Finding f) {
+        Offer offer = FixLab.offer(f).orElse(null);
+        return offer != null && (offer.recipe() == null || of(applicationId).stream()
+                .anyMatch(x -> x.findingId.equals(f.id()) && !Draft.RECIPE.equals(x.recipe) && x.result == FixReport.Result.PLAN));
+    }
+
+    @Transactional
+    Fix request(long applicationId, Finding f, Draft draft) {
+        return add(applications.get(applicationId), f, Draft.RECIPE, "Change drafted by " + draft.author(), draft);
+    }
+
+    private Fix add(Application application, Finding f, String recipe, String title, Draft draft) {
         try {
-            long id = db.sql("insert into fix (application_id, finding_id, algorithm, place, recipe, title, status) values (?, ?, ?, ?, ?, ?, 'QUEUED') returning id")
-                    .params(applicationId, findingId, f.algorithm().displayName(), f.location().toString(), offer.recipe(), offer.title()).query(Long.class).single();
-            audit.write("fix requested", application.name(), "fix " + id + ", " + offer.recipe() + " for " + f.algorithm().displayName() + " in " + f.location());
+            long id = db.sql("insert into fix (application_id, finding_id, algorithm, place, recipe, title, draft, status) "
+                            + "values (?, ?, ?, ?, ?, ?, ?::jsonb, 'QUEUED') returning id")
+                    .params(application.id(), f.id(), f.algorithm().displayName(), f.location().toString(), recipe, title,
+                            draft == null ? null : json.writeValueAsString(draft)).query(Long.class).single();
+            audit.write("fix requested", application.name(), "fix " + id + ", " + recipe + " for " + f.algorithm().displayName() + " in " + f.location());
             return get(id);
         } catch (DuplicateKeyException e) {
             throw Problem.conflict("A fix for this finding is already being tested.");
@@ -168,7 +193,7 @@ class Fixes {
                 db.sql("update fix set branch = ? where id = ?").params(branch, id).update();
                 audit.write("branch created", detail.fix.application, branch + " from fix " + id);
             } finally {
-                Repository.delete(work);
+                Git.delete(work);
             }
         } catch (IOException e) {
             throw Problem.conflict(e.getMessage());
@@ -188,8 +213,9 @@ class Fixes {
                 from application a
                 where fix.application_id = a.id
                   and fix.id = (select id from fix where status = 'QUEUED' order by id limit 1 for update skip locked)
-                returning fix.id, a.folder, fix.finding_id""")
-                .query((row, n) -> new Job(row.getLong(1), row.getString(2), row.getString(3), home.toString())).optional();
+                returning fix.id, a.folder, fix.finding_id, fix.draft::text""")
+                .query((row, n) -> new Job(row.getLong(1), row.getString(2), row.getString(3), home.toString(),
+                        row.getString(4) == null ? null : json.readValue(row.getString(4), Draft.class))).optional();
     }
 
     /** @return whether the worker should carry on */

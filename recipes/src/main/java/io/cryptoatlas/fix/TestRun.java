@@ -1,5 +1,6 @@
 package io.cryptoatlas.fix;
 
+import io.cryptoatlas.collector.git.Command;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;

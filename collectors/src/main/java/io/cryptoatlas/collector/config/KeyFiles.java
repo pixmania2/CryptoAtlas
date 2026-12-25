@@ -425,6 +425,7 @@ public final class KeyFiles {
         String type = new String(key.next(), StandardCharsets.US_ASCII);
         if (type.contains("-cert-v01@")) {
             key.next(); // an SSH certificate puts a random value before the key
+            type = type.substring(0, type.indexOf("-cert-v01@"));
         }
         if (type.equals("ssh-rsa")) {
             key.next();
@@ -435,6 +436,12 @@ public final class KeyFiles {
         }
         if (type.contains("ed25519")) {
             return AlgorithmNames.keyPair("Ed25519");
+        }
+        if (type.equals("ssh-ed448")) {
+            return AlgorithmNames.keyPair("Ed448");
+        }
+        if (!type.contains("ecdsa-")) {
+            throw new IllegalArgumentException("Unknown kind of SSH key: " + type);
         }
         String curve = AlgorithmNames.curve(new String(key.next(), StandardCharsets.US_ASCII));
         return AlgorithmNames.keyPair("EC").withCurve(curve).withKeyBits(AlgorithmNames.curveBits(curve));

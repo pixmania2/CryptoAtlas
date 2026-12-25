@@ -209,6 +209,10 @@ public final class CryptoFinder {
             return; // an overload that takes no algorithm name
         }
         Result result = evaluator.evaluate(args.get(index), match.method);
+        if (rule.template() != null) {
+            wrapped(match, result);
+            return;
+        }
         List<Traced> names = new ArrayList<>();
         boolean open = flatten(result, names) || result.open();
         names.removeIf(t -> String.valueOf(((Const) t.value()).value()).isBlank()); // a placeholder, not an algorithm
@@ -237,6 +241,26 @@ public final class CryptoFinder {
                         add(match, exact, name, open ? Resolution.PARTIAL : Resolution.RESOLVED, t.trail(), t.test());
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * A class that works on another crypto object, such as {@code new GCMBlockCipher(engine)}. The object is reported
+     * where it is made. This adds the combination, and stays quiet when the object is not known.
+     */
+    private void wrapped(Match match, Result result) {
+        Set<String> seen = new LinkedHashSet<>();
+        for (Traced t : result.values()) {
+            Rule inner = !(t.value() instanceof Made(Expr by, Evaluator.Frame frame)) ? null : switch (by) {
+                case Expr.New n -> rules.constructor(n.type());
+                case Expr.Call c -> rules.call(c.owner(), c.name());
+                default -> null;
+            };
+            if (inner != null && inner.value() != null && seen.add(inner.value())) {
+                String name = match.rule.template().replace("{}", inner.value());
+                CryptoRules.read(match.rule.scheme(), name).stream().filter(a -> a.primitive() != Primitive.UNKNOWN).forEach(a ->
+                        add(match, a, name, result.open() ? Resolution.PARTIAL : Resolution.RESOLVED, t.trail(), t.test()));
             }
         }
     }

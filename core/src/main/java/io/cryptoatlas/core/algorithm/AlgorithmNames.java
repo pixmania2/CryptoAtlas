@@ -18,7 +18,7 @@ public final class AlgorithmNames {
     private static final Pattern SHA3 = Pattern.compile("SHA3-?(224|256|384|512)");
     private static final Pattern SHAKE = Pattern.compile("SHAKE-?(128|256).*");
     private static final Pattern KEY_SIZE_SUFFIX = Pattern.compile("(AES|ARIA|CAMELLIA|SM4|SEED)[_-]?(128|192|256)");
-    private static final Pattern ML = Pattern.compile("ML-?(KEM|DSA)-?(\\d+)?.*");
+    private static final Pattern ML = Pattern.compile("(?:HASH)?ML-?(KEM|DSA)-?(\\d+)?.*");
     private static final Pattern SUITE = Pattern.compile("(?:TLS|SSL)_(?:(.+)_WITH_)?(.+)");
 
     private AlgorithmNames() {
@@ -38,7 +38,7 @@ public final class AlgorithmNames {
             return size.group(2) == null ? algorithm.withKeyBits(Integer.parseInt(size.group(1)))
                     : algorithm.withKeyBits(Integer.parseInt(size.group(2))).withDigest(name); // SHA-512 cut short is not SHA-256
         }
-        return algorithm;
+        return name.startsWith("SHAKE") ? algorithm.withDigest(name) : algorithm;
     }
 
     /** Normalizes a hash name to {@code SHA-256}, {@code SHA3-512}, {@code MD5} and so on, or returns null. */
@@ -103,6 +103,12 @@ public final class AlgorithmNames {
         if (n.startsWith("HMAC")) {
             String hash = digestName(n.substring(4).replaceFirst("^[-/]", ""));
             return Algorithm.of("HMAC", Primitive.MAC).withDigest(hash);
+        }
+        if (n.equals("CBC-MAC")) {
+            return Algorithm.of("CBC-MAC", Primitive.MAC);
+        }
+        if (n.startsWith("KMAC")) {
+            return Algorithm.of(n, Primitive.MAC);
         }
         if (n.contains("CMAC")) {
             return Algorithm.of("CMAC", Primitive.MAC);
@@ -271,8 +277,28 @@ public final class AlgorithmNames {
 
     // ---------------------------------------------------------------- public-key algorithms
 
+    /** Providers accept an object identifier wherever they accept a name. */
+    private static final Map<String, String> OBJECT_IDS = Map.ofEntries(
+            Map.entry("2.16.840.1.101.3.4.4.1", "ML-KEM-512"), Map.entry("2.16.840.1.101.3.4.4.2", "ML-KEM-768"),
+            Map.entry("2.16.840.1.101.3.4.4.3", "ML-KEM-1024"), Map.entry("2.16.840.1.101.3.4.3.17", "ML-DSA-44"),
+            Map.entry("2.16.840.1.101.3.4.3.18", "ML-DSA-65"), Map.entry("2.16.840.1.101.3.4.3.19", "ML-DSA-87"),
+            Map.entry("1.2.840.113549.1.1.1", "RSA"), Map.entry("1.2.840.113549.1.1.5", "SHA1withRSA"),
+            Map.entry("1.2.840.113549.1.1.10", "RSASSA-PSS"), Map.entry("1.2.840.113549.1.1.11", "SHA256withRSA"),
+            Map.entry("1.2.840.113549.1.1.12", "SHA384withRSA"), Map.entry("1.2.840.113549.1.1.13", "SHA512withRSA"),
+            Map.entry("1.2.840.10045.2.1", "EC"), Map.entry("1.2.840.10045.4.3.2", "SHA256withECDSA"),
+            Map.entry("1.2.840.10045.4.3.3", "SHA384withECDSA"), Map.entry("1.2.840.10045.4.3.4", "SHA512withECDSA"),
+            Map.entry("1.3.101.110", "X25519"), Map.entry("1.3.101.112", "Ed25519"));
+
+    private static String withoutObjectId(String name) {
+        String id = name.trim().replaceFirst("^(?i:OID\\.)", "");
+        if (id.matches("2\\.16\\.840\\.1\\.101\\.3\\.4\\.3\\.(2\\d|3[01])")) {
+            return "SLH-DSA";
+        }
+        return OBJECT_IDS.getOrDefault(id, name).trim();
+    }
+
     public static Algorithm signature(String raw) {
-        String n = raw.trim().toUpperCase(Locale.ROOT);
+        String n = withoutObjectId(raw).toUpperCase(Locale.ROOT);
         Algorithm pq = postQuantum(n);
         if (pq != null) {
             return pq;
@@ -315,7 +341,7 @@ public final class AlgorithmNames {
 
     /** Key pair and key factory names, where the later use of the key is not known yet. */
     public static Algorithm keyPair(String raw) {
-        String n = raw.trim().toUpperCase(Locale.ROOT);
+        String n = withoutObjectId(raw).toUpperCase(Locale.ROOT);
         Algorithm pq = postQuantum(n);
         if (pq != null) {
             return pq;
@@ -327,7 +353,7 @@ public final class AlgorithmNames {
             case "DSA" -> Algorithm.of("DSA", Primitive.SIGNATURE);
             case "ELGAMAL" -> Algorithm.of("ElGamal", Primitive.PUBLIC_KEY_ENCRYPTION);
             default -> {
-                Algorithm agreement = keyAgreement(raw);
+                Algorithm agreement = keyAgreement(n);
                 yield agreement.primitive() != Primitive.UNKNOWN ? agreement : signature(raw);
             }
         };
@@ -351,7 +377,7 @@ public final class AlgorithmNames {
     }
 
     public static Algorithm kem(String raw) {
-        String n = raw.trim().toUpperCase(Locale.ROOT);
+        String n = withoutObjectId(raw).toUpperCase(Locale.ROOT);
         Algorithm pq = postQuantum(n);
         if (pq != null) {
             return pq;
@@ -375,7 +401,17 @@ public final class AlgorithmNames {
         if (n.startsWith("LMS") || n.startsWith("HSS")) {
             return Algorithm.of("LMS", Primitive.SIGNATURE);
         }
-        return n.startsWith("XMSS") ? Algorithm.of("XMSS", Primitive.SIGNATURE) : null;
+        if (n.startsWith("XMSS")) {
+            return Algorithm.of("XMSS", Primitive.SIGNATURE);
+        }
+        return switch (n) {
+            case "HQC" -> Algorithm.of("HQC", Primitive.KEM);
+            case "FRODOKEM", "FRODO" -> Algorithm.of("FrodoKEM", Primitive.KEM);
+            case "CMCE", "MCELIECE", "CLASSIC-MCELIECE" -> Algorithm.of("Classic McEliece", Primitive.KEM);
+            case "BIKE" -> Algorithm.of("BIKE", Primitive.KEM);
+            case "NTRU" -> Algorithm.of("NTRU", Primitive.KEM);
+            default -> null;
+        };
     }
 
     /** Normalizes a curve name to its NIST name where it has one. */

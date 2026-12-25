@@ -1,9 +1,11 @@
 package io.cryptoatlas.server;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.util.FileSystemUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -27,10 +29,12 @@ final class TestDatabase {
         String password = null;
         if (server == null) {
             if (local == null) {
-                local = LocalPostgres.start(Files.createTempDirectory("atlas-test"));
+                Path folder = Files.createTempDirectory("atlas-test");
+                local = LocalPostgres.start(folder);
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                     try {
                         local.close();
+                        FileSystemUtils.deleteRecursively(folder);
                     } catch (IOException e) {
                         e.printStackTrace();
                     }

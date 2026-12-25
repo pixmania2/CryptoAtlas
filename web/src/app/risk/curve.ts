@@ -29,6 +29,7 @@ export interface Line {
         @for (t of years(); track t) {
           <text class="tick" [attr.x]="x(t)" [attr.y]="H - 8" text-anchor="middle">{{ t === 0 ? 'Now' : t + (t === 1 ? ' year' : ' years') }}</text>
         }
+        <path class="saved" [attr.d]="saved()" />
         @for (l of paths(); track l.name) {
           <path [class]="'line ' + l.style" [attr.d]="l.path" />
           <text class="name" [attr.x]="W - RIGHT + 8" [attr.y]="l.label + 4">{{ l.name }}</text>
@@ -74,14 +75,26 @@ export interface Line {
     }
     .line {
       fill: none;
-      stroke: var(--ink);
-      stroke-width: 2;
+      stroke: var(--ok);
+      stroke-width: 4;
       stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .saved {
+      fill: var(--ok-soft);
+      animation: show 0.9s 0.5s backwards;
+    }
+    @keyframes show {
+      from {
+        opacity: 0;
+      }
     }
     .line.nothing {
-      stroke: var(--edge);
+      stroke: var(--weak);
     }
     .line.other {
+      stroke: var(--ink);
+      stroke-width: 2;
       stroke-dasharray: 5 4;
     }
     .cross {
@@ -110,13 +123,14 @@ export interface Line {
       display: inline-block;
       width: 14px;
       margin-right: 6px;
-      border-top: 2px solid var(--ink);
+      border-top: 3px solid var(--ok);
       vertical-align: middle;
     }
     i.nothing {
-      border-color: var(--edge);
+      border-color: var(--weak);
     }
     i.other {
+      border-top-color: var(--ink);
       border-top-style: dashed;
     }
   `,
@@ -161,6 +175,15 @@ export class Curve {
     const over = Math.max(0, ...all.map((l) => l.label - (H - BOTTOM)));
     all.forEach((l) => (l.label -= over));
     return all;
+  });
+  /** The area between doing nothing and the plan. */
+  protected readonly saved = computed(() => {
+    const corners = (style: Line['style']) => {
+      const l = this.lines().find((x) => x.style === style);
+      return (l?.values ?? []).map((v) => `${this.x(v.years).toFixed(1)} ${this.y(v[l!.of]).toFixed(1)}`);
+    };
+    const all = [...corners('nothing'), ...corners('plan').reverse()];
+    return all.length ? `M${all.join('L')}Z` : '';
   });
   protected readonly reading = computed(() => this.lines().map((l) => ({ name: l.name, style: l.style, value: this.value(l, this.at() ?? 0) })));
   protected readonly summary = computed(() => 'Risk points over time. ' + this.lines().map((l) => `${l.name}: ${points(l.values[0]?.[l.of] ?? 0)} now, ${points(l.values.at(-1)?.[l.of] ?? 0)} at the end.`).join(' '));

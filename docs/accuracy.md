@@ -1,7 +1,8 @@
 # Accuracy
 
 Measured on 24 December 2026. The test sets were first scored with version 0.2.0, and the last real software check
-is from version 0.3.0. The lab grew with version 0.5.0, so its counts were taken again on 25 December.
+is from version 0.3.0. The lab grew with version 0.5.0, so its counts were taken again on 25 December. JavaScript,
+TypeScript and Python came with version 0.7.0 on the same day. [comparison.md](comparison.md) scores other tools on the same code.
 
 ## How it is scored
 
@@ -20,9 +21,23 @@ fails if any of them drops below 95%.
 
 | Set | Items | First: caught | First: correct | Now: caught | Now: correct |
 |---|---|---|---|---|---|
-| Lab (Fernway Payments) | 90 | not held out | not held out | 100% | 100% |
+| Lab (Fernway Payments), now with Python and JavaScript | 126 | not held out | not held out | 100% | 100% |
 | First held-out set | 41 | 85.4% | 92.1% | 97.6% | 97.6% |
 | Second held-out set, harder on purpose | 27 | 55.6% | 71.4% | 96.3% | 96.3% |
+
+Two entries of the keys were incomplete, and every scanner that was right would have been marked wrong: a password hash
+with HMAC in the lab, and a mode of 3DES in the first set. They were completed with version 0.7.0, together with the
+scanner. The first scores were not taken again, so they count 41 items, and the first set has 42 now.
+
+## JavaScript, TypeScript and Python
+
+| Set | Items | First: caught | First: correct | Now: caught | Now: correct |
+|---|---|---|---|---|---|
+| Held-out set | 87 | 95.4% | 97.6% | 98.9% | 100% |
+
+Better evidence is the test files of other
+tools, which somebody else wrote. The first try there found between 73% and 100% of the uses in each of these languages when the code had its
+imports. [comparison.md](comparison.md) has the numbers for each set.
 
 ## Compiled code
 
@@ -125,6 +140,24 @@ The ten calls without a name take it from a setting, a file or the other side of
 showed a mistake in the planner: its list of 108 trusted Amazon authorities became 108 steps of three days each. It is
 one step now, with a test.
 
+**Nineteen projects in JavaScript, TypeScript, Python and Java (version 0.7.0).** After the
+first nine, the rules were improved, and then ten more were scanned: nodemailer, firebase-admin-node, Outline, MariaDB Connector/J,
+PDFBox, Synapse, Django, Salt, Jenkins and Bitwarden's clients. PDFBox and Jenkins
+had been scanned in earlier milestones. The other seventeen were new to it.
+
+| | First nine | Next ten |
+|---|---|---|
+| Uses found | 823 | 653 |
+| Findings picked at random and read by hand | 56 | 65 |
+| Of those, wrong algorithm | 0 | 0 |
+| Of those, test code listed as product code | 0 | 1 |
+
+A text search for the usual names in the ten projects then showed what was missed: a JWT library in Synapse, a key in Salt that
+is made only when none can be loaded, and 15 uses in one Bitwarden file whose browser crypto object is known only by its
+TypeScript type. All are fixed and have tests, and the table was made afterwards. Still missed are Django's password
+hashers, which load their library by name at run time, and calls that only check a login token without naming an
+algorithm. The longest scan took 40 seconds, for 7,930 files.
+
 **Nine published libraries, compiled against source.** The scanner read each library's jar and, separately, its source.
 Compiled code gave 363 of the 386 results that source gave, which is 94%. The largest group of the rest, 10 of 23, are
 names that the Java compiler copies into the code as plain text, so the compiled class no longer says what they were. This compares
@@ -169,9 +202,32 @@ Both fixes that passed are in JSPWiki, whose own 1,371 passing tests gave the sa
 not proven is in XXL-JOB, which switches its tests off, so nothing shows that the change works. An earlier version
 called that "passed".
 
+## The gate and the history
+
+**47 past commits of four open source projects** (25 December 2026): JSch, Jedis, Eclipse Paho and HikariCP. They were
+picked at random, 27 of them among the commits that touch lines about cryptography. Each was checked as if it were a
+pull request, and every answer was compared with the lines about cryptography that the commit changed.
+
+| What the gate said | Commits | What the commits show |
+|---|---|---|
+| Stopped | 5 | All five add cryptography that the policy blocks, such as Ed25519 in JSch and MD5 in Jedis |
+| Passed | 42 | None of them adds a use that the policy blocks and the gate missed |
+
+The first version stopped a sixth commit, in Jedis, which only carried an MD5 call over to another class. Now Git's own
+record of moved lines is asked too, and that commit passes. This was changed after seeing it, so the clean result is
+not a forecast for other projects. One of the five replaces SSL with TLS 1.0, which is better than before and still not
+allowed.
+
+Replaying the releases of JSch, Jedis and Paho showed, for example, that MD5 came to Jedis on 14 September 2010 with the
+commit "Added sharding using ketama". One of these replays also turned up a fault in reading Ed448 keys and SSH
+certificates, which could make a whole scan fail. That is fixed and has a test.
+
 ## Known gaps
 
 - Cryptography libraries other than the well-known ones have no rules, so calls to them are not seen.
+- In JavaScript and Python, a library that is loaded by a computed name, or a cipher object kept in a field and passed through
+  several classes, can be missed. Code without its imports is not guessed at.
+- Keys and certificates pasted into source code are not reported, and neither are certificate checks that are switched off.
 - Names read from a resource file, a database or the environment are known only from a recording.
 - A recording shows what ran while it was made. "Not seen" never means "not used".
 - Java reports a cipher in a recording without its mode in most cases, such as `AES` for `AES/CBC/PKCS5Padding`.

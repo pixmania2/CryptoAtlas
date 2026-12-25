@@ -6,8 +6,10 @@ import io.cryptoatlas.collector.java.JavaCollector;
 import io.cryptoatlas.collector.java.LocalLibraries;
 import io.cryptoatlas.collector.network.NetworkProbe;
 import io.cryptoatlas.collector.runtime.RecordingReader;
+import io.cryptoatlas.collector.script.ScriptCollector;
 import io.cryptoatlas.core.join.EvidenceJoiner;
 import io.cryptoatlas.core.model.Component;
+import io.cryptoatlas.core.model.Coverage;
 import io.cryptoatlas.core.model.Finding;
 import io.cryptoatlas.core.model.LibraryUse;
 import io.cryptoatlas.core.model.ScanResult;
@@ -23,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
@@ -59,7 +62,9 @@ public final class ProjectScan {
 
         JavaCollector java = new JavaCollector(libraries, progress);
         ScanResult source = java.scan(root, toolVersion);
-        EvidenceJoiner joiner = new EvidenceJoiner(java.sourcePaths()).source(source.findings());
+        ScriptCollector.Result scripts = new ScriptCollector(progress).scan(root);
+        notes.addAll(scripts.notes());
+        EvidenceJoiner joiner = new EvidenceJoiner(java.sourcePaths()).source(source.findings()).source(scripts.findings());
 
         Found found = look(root, estate);
         Map<String, String> sources = new HashMap<>();
@@ -121,7 +126,17 @@ public final class ProjectScan {
         EvidenceJoiner.Joined joined = joiner.result();
         List<Finding> findings = joined.findings();
         return new ScanResult(source.target(), toolVersion, source.startedAt(), (System.nanoTime() - clock) / 1_000_000,
-                findings, source.coverage().with(classes, used, notes), joined.conflicts(), components);
+                findings, with(source.coverage(), scripts).with(classes, used, notes), joined.conflicts(), components);
+    }
+
+    private static Coverage with(Coverage java, ScriptCollector.Result scripts) {
+        List<String> failed = new ArrayList<>(java.failedFiles());
+        failed.addAll(scripts.failed());
+        List<String> reduced = new ArrayList<>(java.reducedConfidence());
+        reduced.addAll(scripts.broken());
+        Map<String, Integer> left = new TreeMap<>(java.notScanned());
+        left.putAll(scripts.notScanned());
+        return new Coverage(java.filesScanned() + scripts.files().size(), failed, reduced, left);
     }
 
     private static Found look(Path root, Estate estate) throws IOException {

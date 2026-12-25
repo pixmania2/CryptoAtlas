@@ -47,7 +47,7 @@ export class VerdictMark {
   template: `
     <div class="bar" aria-hidden="true">
       @for (v of present(); track v) {
-        <span [style.flex-grow]="counts().verdicts[v]" [style.background]="'var(--' + v.toLowerCase() + ')'" [title]="counts().verdicts[v] + ' ' + names[v].toLowerCase()"></span>
+        <span [style.flex-grow]="counts().verdicts[v]" [style.background]="'var(--' + v.toLowerCase() + '-pop)'" [title]="counts().verdicts[v] + ' ' + names[v].toLowerCase()"></span>
       }
     </div>
     <ul>
@@ -59,17 +59,26 @@ export class VerdictMark {
   styles: `
     .bar {
       display: flex;
-      gap: 2px;
-      height: 10px;
+      gap: 3px;
+      height: 20px;
+      transform-origin: left;
+      animation: grow 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+    }
+    @keyframes grow {
+      from {
+        transform: scaleX(0);
+      }
     }
     .bar span {
-      min-width: 3px;
+      min-width: 4px;
+      border-radius: 3px;
+      transition: flex-grow 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
     }
     .bar span:first-child {
-      border-radius: 3px 0 0 3px;
+      border-radius: 10px 3px 3px 10px;
     }
     .bar span:last-child {
-      border-radius: 0 3px 3px 0;
+      border-radius: 3px 10px 10px 3px;
     }
     ul {
       display: flex;

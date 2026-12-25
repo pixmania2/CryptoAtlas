@@ -85,7 +85,14 @@ public final class Project {
         }
         List<CallSite> callers = new ArrayList<>();
         for (CallSite call : callsByName.getOrDefault(method.name, List.of())) {
-            String owner = ((Expr.Call) call.site()).owner();
+            Expr.Call site = (Expr.Call) call.site();
+            String owner = site.owner();
+            if (method.flexible && owner == null && site.target() != null && method.owner.name.contains("$")) {
+                if (live.test(call.caller())) {
+                    callers.add(call); // an object of a kind that is not known, with a method of this name
+                }
+                continue;
+            }
             boolean reference = call.args().size() == 1 && call.args().getFirst() instanceof Expr.Unknown;
             if (live.test(call.caller()) && (method.accepts(call.args().size()) || reference)
                     && (isSubtype(method.owner.name, owner) || isSubtype(owner, method.owner.name))) {
