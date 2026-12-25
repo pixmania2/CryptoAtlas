@@ -35,6 +35,6 @@ settings:
   "keys/ec.crt": [EC-P-256, ECDSA-SHA-256]
   "keys/ec.der": [EC-P-256, ECDSA-SHA-256]
   "keys/old.pem": [RSA-1024]
-  "keys/locked.pem": [unresolved]
+  "keys/locked.pem": [unresolved, AES-256-CBC]
   "keys/two.p12": [RSA-3072, RSASSA-PKCS1-SHA-256, EC-P-521, ECDSA-SHA-512]
   "keys/old.jks": [RSA-2048, RSASSA-PKCS1-MD5]

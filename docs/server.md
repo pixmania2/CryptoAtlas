@@ -5,7 +5,7 @@
 | Program | What it does |
 |---|---|
 | Server (`server`) | Serves the web app and its API, and keeps the queue of scans |
-| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops |
+| Worker (`worker`) | Runs one scan at a time and sends back the result. The server starts it, and starts it again if it stops. One more worker does nothing but test [fixes](fixes.md), so a long build never holds up a scan |
 | PostgreSQL | Holds everything. The server unpacks and starts its own copy, on a random port that only this computer can reach |
 
 Scans run in a program of their own because they read files that nobody has checked. If one runs out of memory or
@@ -48,6 +48,8 @@ about a part and to saved plans appear under Activity. [risk.md](risk.md) explai
   the page. Do not change `server.address`.
 - The page may load scripts, styles and fonts only from the server itself.
 - The worker proves itself with a random token that changes on every start.
+- Only the button on a fix that passed all six steps writes to your repository. It adds one branch and changes nothing
+  else.
 - A finding shows lines of Java source, read from your folder at that moment. Lines of settings and key files are never
   shown, because they can hold passwords.
 

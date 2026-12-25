@@ -2,7 +2,7 @@
 
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
 
-This is milestone 4 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
+This is milestone 5 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
 
 | Where it looks | What that proves |
@@ -18,7 +18,7 @@ example.
 
 You can explore the result in your browser: which services use which algorithms, what a change to a key would affect,
 the evidence behind every finding, and what the scan could not see. It then shows what becomes readable and when, and
-plans what to change first.
+plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch.
 
 ## Try it
 
@@ -46,6 +46,7 @@ user account. Delete that folder to start again from nothing.
 | Finding | Why does it say so? Shows all five kinds of evidence next to each other |
 | Exposure | What becomes readable, and when? Move Q-Day and see every number behind a score |
 | Planner | What do I change first? Try a smaller team, a delay or an earlier Q-Day, and compare plans |
+| Fix lab | Can this be fixed now, and does the fix work? Shows the result of all six steps and the change itself |
 | Coverage | What did the scan not see? |
 | Activity | Who asked for what, and when? |
 
@@ -86,6 +87,22 @@ To see what to change first, in waves of work:
 atlas.cmd plan lab --days-per-month 10
 ```
 
+## Fix what it found
+
+This needs [Git](https://git-scm.com/downloads) and [Docker Desktop](https://www.docker.com/products/docker-desktop/),
+and a project that builds with Maven or a fix in a settings file. To see what can be fixed, and then test one fix:
+
+```
+atlas.cmd fix lab
+atlas.cmd fix lab CA-2f83d79b2fef
+```
+
+Each fix is made on a temporary copy of your last commit and has to pass six steps: match, patch, build and test, check
+the cryptography, scan again, deliver. A fix that fails shows the step that stopped it. With `--branch`, or the button
+in the Fix lab, a fix that passed becomes a branch with one commit in your name. Nothing is checked out, merged or
+pushed. Findings that no program should change by itself get a written plan instead.
+[docs/fixes.md](docs/fixes.md) lists the 15 recipes, what each step proves and what it does not.
+
 ## What you get
 
 A scan from the command line writes three files to `atlas-out`:
@@ -125,7 +142,7 @@ List only servers you are allowed to test. Crypto Atlas contacts no other addres
 
 ## What it keeps to itself
 
-Nothing leaves your computer. The server answers only this computer, and refuses requests that other web sites try to
+Nothing leaves your computer. Testing a fix downloads libraries and container images, and sends nothing of yours. The server answers only this computer, and refuses requests that other web sites try to
 send it. It has no login yet, so anyone who can use this computer while it runs can open it. Private keys and passwords are never written to a report. For a key, only its kind, its
 size and a fingerprint of the public part are kept.
 
@@ -136,7 +153,7 @@ cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and th
 
 ## What it does not do yet
 
-It reads Java only. Other languages, team logins and tested fixes come in later milestones.
+It reads Java only. Other languages, team logins and a check for every pull request come in later milestones.
 
 ## The code
 
@@ -144,9 +161,10 @@ It reads Java only. Other languages, team logins and tested fixes come in later 
 |---|---|
 | `core` | Algorithm names and status, the finding model, joining the evidence, scores, plans and the report formats |
 | `collectors` | The five collectors and the value tracing |
+| `recipes` | The fixes: recipes, written plans, the containers and the six steps |
 | `cli` | The `atlas` command |
 | `server` | The web server, its database and the API |
-| `worker` | The separate program that runs scans for the server |
+| `worker` | The separate program that runs scans and fixes for the server |
 | `web` | The web app |
 | `benchmark` | Accuracy scoring and the regression sets |
 | `lab` | Fernway Payments and its answer keys |
@@ -154,3 +172,4 @@ It reads Java only. Other languages, team logins and tested fixes come in later 
 [docs/engine.md](docs/engine.md) explains how the scanner works and how to add a rule.
 [docs/server.md](docs/server.md) does the same for the server and the web app.
 [docs/risk.md](docs/risk.md) explains the scores and the planner, with their sources.
+[docs/fixes.md](docs/fixes.md) explains the fix lab and how to add a recipe.

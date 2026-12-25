@@ -74,3 +74,9 @@ AK101: {algorithms: [TLS-1.2]}
 AK102: {certainty: unresolved}
 AK103: {certainty: unresolved}
 AK105: {certainty: unresolved}
+AK110: {algorithms: [AES-ECB]}
+AK111: {algorithms: [AES-ECB]}
+AK112: {algorithms: [ECDH-X25519, ECDH-P-256]}
+AK113: {algorithms: [SHA-1]}
+AK114: {algorithms: [MD5]}
+AK115: {algorithms: [SHA-1]}

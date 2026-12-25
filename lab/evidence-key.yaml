@@ -31,6 +31,7 @@ settings:
   'deploy/make-keys.sh | openssl req': [RSA-2048, SHA-256]
   'deploy/make-keys.sh | openssl genpkey': [EC-P-384]
   'deploy/make-keys.sh | keytool': [DSA-1024]
+  'deploy/make-keys.sh | openssl genrsa': [RSA-1024]
   'deploy/keys/server.key': [RSA-2048]
   'deploy/keys/server.pem': [RSA-2048, RSASSA-PKCS1-SHA-256]
   'deploy/keys/old-partner.crt': [RSA-1024, RSASSA-PKCS1-SHA-1]

@@ -15,12 +15,12 @@ import java.util.UUID;
  * the original text, so counting line breaks while printing gives them. A few comments come back with different
  * spacing, but never with different line breaks.
  */
-final class LineIndex extends JavaPrinter<Integer> {
+public final class LineIndex extends JavaPrinter<Integer> {
 
     private final Map<UUID, Integer> lines = new HashMap<>();
     private final Counter counter = new Counter();
 
-    static Map<UUID, Integer> of(J.CompilationUnit cu) {
+    public static Map<UUID, Integer> of(J.CompilationUnit cu) {
         LineIndex index = new LineIndex();
         index.visit(cu, index.counter);
         return index.lines;

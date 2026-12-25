@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, numberAttribute, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AdviceCard } from './fix/advice';
 import { ConflictCard } from './conflict';
 import { Detail, Level } from './model';
 import { AtlasState } from './state';
@@ -9,7 +10,7 @@ import { VerdictMark } from './verdict';
 import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words';
 
 @Component({
-  imports: [ConflictCard, RouterLink, VerdictMark, Working],
+  imports: [AdviceCard, ConflictCard, RouterLink, VerdictMark, Working],
   template: `
     <div class="page">
       <a class="back" [routerLink]="['/applications', application(), 'inventory']" queryParamsHandling="preserve">Back to the inventory</a>
@@ -52,6 +53,10 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
         }
 
         <atlas-working [scan]="scan()!" [finding]="d.finding.id" />
+
+        @if (d.finding.context === 'PRODUCTION') {
+          <atlas-advice [application]="application()" [scan]="scan()!" [finding]="d.finding.id" />
+        }
 
         <section>
           <h2>Evidence</h2>

@@ -1,6 +1,7 @@
 package io.cryptoatlas.server;
 
 import io.cryptoatlas.core.model.ScanResult;
+import io.cryptoatlas.fix.FixReport;
 import io.cryptoatlas.server.Scans.Job;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Where workers fetch scans and hand in results. Workers read untrusted projects, so they get this narrow door and
+ * Where workers fetch scans and fixes and hand in results. Workers read untrusted projects, so they get this narrow door and
  * never the database.
  */
 @RestController
@@ -33,10 +34,12 @@ class WorkerApi {
     }
 
     private final Scans scans;
+    private final Fixes fixes;
     private final WorkerToken token;
 
-    WorkerApi(Scans scans, WorkerToken token) {
+    WorkerApi(Scans scans, Fixes fixes, WorkerToken token) {
         this.scans = scans;
+        this.fixes = fixes;
         this.token = token;
     }
 
@@ -64,6 +67,32 @@ class WorkerApi {
     void failure(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text problem) {
         check(shown);
         scans.fail(id, problem.text);
+    }
+
+    @PostMapping("/fixes/claim")
+    ResponseEntity<Fixes.Job> claimFix(@RequestHeader(name = TOKEN, defaultValue = "") String shown) {
+        check(shown);
+        return fixes.claim().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/fixes/{id}/progress")
+    Answer fixProgress(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text progress) {
+        check(shown);
+        return new Answer(fixes.progress(id, progress.text));
+    }
+
+    @PostMapping("/fixes/{id}/result")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void fixResult(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody FixReport report) {
+        check(shown);
+        fixes.finish(id, report);
+    }
+
+    @PostMapping("/fixes/{id}/failure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void fixFailure(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text problem) {
+        check(shown);
+        fixes.fail(id, problem.text);
     }
 
     private void check(String shown) {

@@ -1,7 +1,7 @@
 # Accuracy
 
 Measured on 24 December 2026. The test sets were first scored with version 0.2.0, and the last real software check
-is from version 0.3.0.
+is from version 0.3.0. The lab grew with version 0.5.0, so its counts were taken again on 25 December.
 
 ## How it is scored
 
@@ -20,7 +20,7 @@ fails if any of them drops below 95%.
 
 | Set | Items | First: caught | First: correct | Now: caught | Now: correct |
 |---|---|---|---|---|---|
-| Lab (Fernway Payments) | 83 | not held out | not held out | 100% | 100% |
+| Lab (Fernway Payments) | 90 | not held out | not held out | 100% | 100% |
 | First held-out set | 41 | 85.4% | 92.1% | 97.6% | 97.6% |
 | Second held-out set, harder on purpose | 27 | 55.6% | 71.4% | 96.3% | 96.3% |
 
@@ -31,7 +31,7 @@ compiled form.
 
 | Set | Items | First: caught | First: correct | Now: caught | Now: correct |
 |---|---|---|---|---|---|
-| Lab | 81 | not held out | not held out | 100% | 100% |
+| Lab | 88 | not held out | not held out | 100% | 100% |
 | First set, compiled | 41 | 87.8% | 92.3% | 97.6% | 97.6% |
 | Second set, compiled | 27 | 70.4% | 76.0% | 96.3% | 96.3% |
 
@@ -39,13 +39,13 @@ compiled form.
 
 | Set | Items | First: caught | First: correct | Now: caught | Now: correct |
 |---|---|---|---|---|---|
-| Lab | 49 | 98.0% | 98.0% | 100% | 100% |
+| Lab | 50 | 98.0% | 98.0% | 100% | 100% |
 | First held-out set | 92 | 63.0% | 95.1% | 100% | 100% |
 | Second, which also covers database servers | 66 | 60.6% | 87.0% | 100% | 100% |
 | Third | 57 | 87.7% | 96.2% | 100% | 100% |
 | Fourth | 56 | 96.4% | 96.4% | 100% | 100% |
 
-Four things about these numbers:
+Five things about these numbers:
 
 - In the lab, the one difference was a mistake in the answer key.
 - In the first set, the scanner had also read the answer key file itself. Its "correct" score leaves that file out.
@@ -53,6 +53,8 @@ Four things about these numbers:
   had rightly reported.
 - In the fourth set, one file was not valid YAML because of a typing error in the test. The score above is from after
   that was corrected and before any change to the scanner. With the broken file, 80.4% was caught and 95.7% was correct.
+- Since version 0.4.0 the scanner also names the cipher that protects a locked key file. It was right about both such
+  files, so AES-256-CBC was added to the keys of the second and the fourth set afterwards.
 
 ## Running program and network
 

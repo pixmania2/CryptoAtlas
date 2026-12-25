@@ -29,14 +29,18 @@ class Workers {
     private final Settings settings;
     private final WorkerToken token;
     private final Scans scans;
+    private final Fixes fixes;
     private final Environment environment;
     private final List<Process> running = new ArrayList<>();
+    /** Fixes have a worker of their own, because a build can take many minutes and scans should not wait for it. */
+    private Process fixing;
     private boolean active;
 
-    Workers(Settings settings, WorkerToken token, Scans scans, Environment environment) {
+    Workers(Settings settings, WorkerToken token, Scans scans, Fixes fixes, Environment environment) {
         this.settings = settings;
         this.token = token;
         this.scans = scans;
+        this.fixes = fixes;
         this.environment = environment;
     }
 
@@ -61,7 +65,10 @@ class Workers {
         running.removeIf(p -> !p.isAlive());
         try {
             while (running.size() < settings.worker().count()) {
-                running.add(launch());
+                running.add(launch("scans"));
+            }
+            if (fixing == null || !fixing.isAlive()) {
+                fixing = launch("fixes");
             }
         } catch (IOException e) {
             LOG.error("Could not start a worker", e);
@@ -71,15 +78,17 @@ class Workers {
     @Scheduled(fixedDelay = 5000)
     void recover() {
         scans.recover(settings.worker().lease());
+        fixes.recover(settings.worker().lease());
     }
 
-    private Process launch() throws IOException {
+    private Process launch(String lane) throws IOException {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         ProcessBuilder builder = new ProcessBuilder(java, "-XX:+ExitOnOutOfMemoryError", "--sun-misc-unsafe-memory-access=allow",
                 "-jar", settings.worker().jar());
         // Through the environment, because other users of this computer can see a program's arguments.
         builder.environment().put("ATLAS_SERVER", "http://127.0.0.1:" + environment.getProperty("local.server.port"));
         builder.environment().put("ATLAS_WORKER_TOKEN", token.value());
+        builder.environment().put("ATLAS_WORKER_LANE", lane);
         Path log = settings.home().toAbsolutePath().normalize().resolve("worker.log");
         Files.createDirectories(log.getParent());
         return builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
@@ -88,9 +97,13 @@ class Workers {
     @PreDestroy
     synchronized void stop() {
         active = false;
-        running.forEach(Process::destroy);
+        List<Process> all = new ArrayList<>(running);
+        if (fixing != null) {
+            all.add(fixing);
+        }
+        all.forEach(Process::destroy);
         try {
-            for (Process p : running) {
+            for (Process p : all) {
                 if (!p.waitFor(5, TimeUnit.SECONDS)) {
                     p.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
                 }

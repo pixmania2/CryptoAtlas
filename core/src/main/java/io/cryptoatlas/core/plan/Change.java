@@ -65,7 +65,7 @@ public enum Change {
     }
 
     /** What has to happen to put a finding right. */
-    static Change of(Finding f) {
+    public static Change of(Finding f) {
         Algorithm a = f.algorithm();
         String path = f.location().path();
         if (path.contains("!/")) {

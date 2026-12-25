@@ -18,6 +18,7 @@
     <module>ledger</module>
     <module>settlement</module>
     <module>notifications</module>
+    <module>records</module>
     <module>app</module>
   </modules>
 
@@ -38,11 +39,13 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot</artifactId><version>4.0.0</version></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-crypto</artifactId><version>7.0.2</version></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-oauth2-jose</artifactId><version>7.0.2</version></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.13.4</version><scope>test</scope></dependency>
   </dependencies>
 
   <build>
     <plugins>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
+      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
     </plugins>
   </build>
 </project>
