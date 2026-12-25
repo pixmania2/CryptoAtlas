@@ -47,8 +47,7 @@ jobs:
 the pull request, and the run's summary page has the whole answer. To make it binding, mark the check as required in
 the repository's branch rules.
 
-- While this repository is private, only your own private repositories can use the action. Allow that under Settings,
-  Actions, General, Access.
+- `@main` always takes the newest state. To decide yourself when it changes, put the full id of a commit in its place.
 - The input `folder` checks one folder of a larger repository. `sarif` writes a file for GitHub code scanning.
 - The action installs Java 25 for the rest of its job, so give it a job of its own.
 - This repository checks itself with [.github/workflows/gate.yml](../.github/workflows/gate.yml). The same job runs
