@@ -3,7 +3,6 @@ package io.cryptoatlas.server;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
@@ -26,27 +25,36 @@ class SourceViewer {
     record Excerpt(int firstLine, List<String> lines, boolean changed) {
     }
 
+    /** @return the whole file with \n at the end of each line, or null when it is not code, may hold secrets, or cannot be read */
+    String whole(String folder, String path) {
+        List<String> all = lines(folder, path);
+        return all == null ? null : String.join("\n", all) + "\n";
+    }
+
     Excerpt around(String folder, String path, int line, OffsetDateTime scanned) {
-        if (line < 1 || !CODE.matcher(path).matches() || SETTINGS.matcher(path).matches() || path.contains("!/")) {
+        List<String> all = line < 1 ? null : lines(folder, path);
+        if (all == null || line > all.size()) {
+            return null;
+        }
+        try {
+            boolean changed = Files.getLastModifiedTime(Path.of(folder, path)).toInstant().isAfter(scanned.toInstant());
+            int from = Math.max(0, line - 1 - AROUND);
+            return new Excerpt(from + 1, all.subList(from, Math.min(all.size(), line + AROUND)), changed);
+        } catch (IOException e) {
+            return null; // deleted just now
+        }
+    }
+
+    private static List<String> lines(String folder, String path) {
+        if (!CODE.matcher(path).matches() || SETTINGS.matcher(path).matches() || path.contains("!/")) {
             return null;
         }
         try {
             Path root = Path.of(folder).toRealPath();
             Path file = root.resolve(path).toRealPath();
-            if (!file.startsWith(root)) {
-                return null;
-            }
-            List<String> all = Files.readAllLines(file);
-            if (line > all.size()) {
-                return null;
-            }
-            int from = Math.max(0, line - 1 - AROUND);
-            boolean changed = Files.getLastModifiedTime(file).toInstant().isAfter(scanned.toInstant());
-            return new Excerpt(from + 1, all.subList(from, Math.min(all.size(), line + AROUND)), changed);
-        } catch (MalformedInputException e) {
-            return null; // not UTF-8
+            return file.startsWith(root) ? Files.readAllLines(file) : null;
         } catch (IOException e) {
-            return null; // moved or deleted since the scan
+            return null; // moved or deleted since the scan, or not UTF-8
         }
     }
 }

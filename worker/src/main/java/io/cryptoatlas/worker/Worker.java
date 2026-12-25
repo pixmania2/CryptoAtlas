@@ -8,6 +8,7 @@ import io.cryptoatlas.core.Product;
 import io.cryptoatlas.core.drift.Point;
 import io.cryptoatlas.core.drift.Revision;
 import io.cryptoatlas.core.model.ScanResult;
+import io.cryptoatlas.fix.Draft;
 import io.cryptoatlas.fix.FixLab;
 import io.cryptoatlas.fix.FixOptions;
 import tools.jackson.databind.json.JsonMapper;
@@ -42,7 +43,8 @@ public final class Worker {
     record Job(long scanId, String folder, Options options) {
     }
 
-    record FixJob(long fixId, String folder, String findingId, String home) {
+    /** @param draft a change that a language model wrote, or null to use a recipe */
+    record FixJob(long fixId, String folder, String findingId, String home, Draft draft) {
     }
 
     record ReplayJob(long replayId, String folder, Replay.Steps steps, int most, String home) {
@@ -148,7 +150,7 @@ public final class Worker {
         FixLab lab = new FixLab(FixOptions.fromEnvironment(Path.of(job.home)), text -> progress = text);
         return new Work("Fix " + job.fixId + " in " + job.folder, "/worker/fixes/" + job.fixId, () -> {
             lab.clean(); // only one worker does fixes, so whatever is still there was left behind
-            return lab.run(Path.of(job.folder), job.findingId);
+            return lab.run(Path.of(job.folder), job.findingId, job.draft);
         }, lab::stop);
     }
 

@@ -93,19 +93,24 @@ public final class FixLab {
 
     /** @throws IOException with a text for the person when nothing could be tried */
     public FixReport run(Path folder, String findingId) throws IOException, InterruptedException {
-        return run(folder, findingId, true);
+        return run(folder, findingId, null, true);
+    }
+
+    /** Takes a change that a language model wrote through the same steps. It can end as failed or as not proven, but not as passed. */
+    public FixReport run(Path folder, String findingId, Draft draft) throws IOException, InterruptedException {
+        return run(folder, findingId, draft, true);
     }
 
     /** Makes the change and shows it, but builds and tests nothing. Needs no containers. */
     public FixReport preview(Path folder, String findingId) throws IOException, InterruptedException {
-        return run(folder, findingId, false);
+        return run(folder, findingId, null, false);
     }
 
-    private FixReport run(Path folder, String findingId, boolean test) throws IOException, InterruptedException {
+    private FixReport run(Path folder, String findingId, Draft draft, boolean test) throws IOException, InterruptedException {
         long clock = System.nanoTime();
         work = Files.createTempDirectory(Files.createDirectories(options.home().resolve("copies")), "fix");
         try {
-            return new Run(folder.toRealPath(), work, clock).go(findingId, test);
+            return new Run(folder.toRealPath(), work, clock, draft).go(findingId, test);
         } finally {
             Git.delete(work);
         }
@@ -116,6 +121,7 @@ public final class FixLab {
         private final Path folder;
         private final Path work;
         private final long clock;
+        private final Draft draft;
         private final List<Stage> stages = new ArrayList<>();
         private Finding finding;
         private Recipe recipe;
@@ -125,10 +131,11 @@ public final class FixLab {
         private String diff = "";
         private List<String> solved = List.of();
 
-        Run(Path folder, Path work, long clock) {
+        Run(Path folder, Path work, long clock, Draft draft) {
             this.folder = folder;
             this.work = work;
             this.clock = clock;
+            this.draft = draft;
         }
 
         FixReport go(String findingId, boolean test) throws IOException, InterruptedException {
@@ -139,7 +146,7 @@ public final class FixLab {
                     copy.commit() == null ? "The source code and settings have no finding " + findingId + ". Scan the project again."
                             : "The last commit has no finding " + findingId + ". Fixes start from the last commit, so commit your changes and scan the project again. "
                             + "Findings that only compiled code or a recording shows cannot be fixed here."));
-            Optional<Recipe> found = Recipes.forFinding(finding);
+            Optional<Recipe> found = draft == null ? Recipes.forFinding(finding) : Optional.of(new DraftRecipe(draft));
             if (found.isEmpty()) {
                 return report(Result.PLAN, WrittenPlan.of(finding, null));
             }
@@ -150,7 +157,8 @@ public final class FixLab {
             } catch (NotAutomatic e) {
                 return report(Result.PLAN, WrittenPlan.of(finding, e.getMessage()));
             }
-            stages.add(new Stage(STAGES.get(0), Outcome.PASSED, "The recipe " + recipe.id() + " fits this place.", List.of()));
+            stages.add(new Stage(STAGES.get(0), Outcome.PASSED, draft == null ? "The recipe " + recipe.id() + " fits this place."
+                    : "The draft fits the last commit. No recipe does, so the steps below are all that is known about it.", List.of()));
 
             step("changing the copy");
             build = new ProjectBuild(docker, options, copy, folder, work);
@@ -159,13 +167,16 @@ public final class FixLab {
                 stages.add(new Stage(STAGES.get(2), Outcome.NOT_SHOWN, "This is only a preview. Nothing was built or tested.", List.of()));
                 return report(Result.INCOMPLETE, null);
             }
-            docker.check();
-            if (build.isMaven()) {
+            boolean runs = draft == null || build.isMaven() && changes(".java");
+            if (runs) {
+                docker.check();
+            }
+            if (runs && build.isMaven()) {
                 // The untouched copy goes first, because it is the only one that can say how things were.
                 progress.accept("Step 3 of 6: building and testing the project as it is");
                 earlier = build.before(change.files().keySet().stream().filter(f -> f.endsWith(".java")).map(project::module).findFirst().orElse(null));
             }
-            if (!patch(project) || !buildAndCheck() || !rescan(before)) {
+            if (!patch(project) || !(runs ? buildAndCheck() : unbuilt()) || !rescan(before)) {
                 return report(stages.stream().anyMatch(s -> s.outcome() == Outcome.FAILED) ? Result.FAILED : Result.INCOMPLETE, null);
             }
             Optional<Stage> open = stages.stream().filter(s -> s.outcome() == Outcome.NOT_SHOWN).findFirst();
@@ -218,8 +229,23 @@ public final class FixLab {
 
         private TestRun earlier;
 
+        private boolean changes(String ending) {
+            return change.files().keySet().stream().anyMatch(f -> f.endsWith(ending));
+        }
+
+        /** A draft in a language that is not built here. The new scan still says something about it. */
+        private boolean unbuilt() {
+            stages.add(new Stage(STAGES.get(2), Outcome.NOT_SHOWN, "This version builds and tests only Java projects with Maven. Run the tests of this project yourself.", List.of()));
+            return unchecked();
+        }
+
+        private boolean unchecked() {
+            stages.add(new Stage(STAGES.get(3), Outcome.NOT_SHOWN, "Checks belong to recipes. No program here knows what this draft should do, so a person has to judge it.", List.of()));
+            return true;
+        }
+
         private boolean buildAndCheck() throws IOException, InterruptedException {
-            boolean java = change.files().keySet().stream().anyMatch(f -> f.endsWith(".java"));
+            boolean java = changes(".java");
             if (!build.isMaven() && java) {
                 stages.add(new Stage(STAGES.get(2), Outcome.NOT_SHOWN, "The project has no pom.xml in its main folder. This version can only build Maven projects.", List.of()));
                 return false;
@@ -227,7 +253,7 @@ public final class FixLab {
             if (earlier != null && !earlier.built()) {
                 stages.add(new Stage(STAGES.get(2), Outcome.NOT_SHOWN, "The project does not build in the container even without the change, so nothing can be concluded.",
                         List.of(new Check("Build before the change", Outcome.FAILED, earlier.problem()))));
-                return false;
+                return draft != null && unchecked();
             }
             step("building and testing the changed copy");
             ProjectBuild.After after = build.after(change.checks());
@@ -236,6 +262,9 @@ public final class FixLab {
             stages.add(tested);
             if (tested.outcome() == Outcome.FAILED) {
                 return false;
+            }
+            if (draft != null) {
+                return unchecked();
             }
             boolean failed = after.checks().stream().anyMatch(c -> c.outcome() == Outcome.FAILED);
             long passed = after.checks().stream().filter(c -> c.outcome() == Outcome.PASSED).count();
