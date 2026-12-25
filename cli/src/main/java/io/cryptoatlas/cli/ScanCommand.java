@@ -78,7 +78,7 @@ final class ScanCommand implements Callable<Integer> {
         conflicts(console, result);
         long classes = result.coverage().classesScanned();
         console.println(AUTO.string("@|bold " + result.findings().size() + " uses of cryptography|@ in "
-                + result.coverage().filesScanned() + " Java files" + (classes == 0 ? "" : " and " + classes + " compiled classes") + ", " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
+                + result.coverage().filesScanned() + " source files" + (classes == 0 ? "" : " and " + classes + " compiled classes") + ", " + String.format("%.1f", result.durationMillis() / 1000.0) + " s"));
         console.println("  weak today " + count(result, weak) + ", quantum-breakable " + count(result, quantum)
                 + ", withdrawn " + count(result, old) + ", not known " + count(result, unknown)
                 + ", no known problem " + count(result, rest));
@@ -136,7 +136,7 @@ final class ScanCommand implements Callable<Integer> {
             console.println("  could not read " + coverage.failedFiles().size() + " files, first: " + coverage.failedFiles().getFirst());
         }
         if (!coverage.reducedConfidence().isEmpty()) {
-            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file uses" : " files use") + " libraries that were not available, so imports were used instead of types");
+            console.println("  " + coverage.reducedConfidence().size() + (coverage.reducedConfidence().size() == 1 ? " file was" : " files were") + " read with less certainty, because a library was not available or part of the file could not be parsed");
         }
         List<LibraryUse> libraries = coverage.libraries();
         if (!libraries.isEmpty()) {

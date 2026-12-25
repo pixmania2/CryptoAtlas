@@ -3,6 +3,10 @@ package io.cryptoatlas.collector;
 import io.cryptoatlas.collector.java.LocalLibraries;
 import io.cryptoatlas.core.model.Component;
 import io.cryptoatlas.core.model.Component.Kind;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -15,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -23,11 +28,14 @@ import java.util.regex.Pattern;
 /** Works out the parts of a system from its build files and {@code atlas.yaml}. No build is run. */
 final class Components {
 
-    private static final Set<String> BUILD_FILES = Set.of("pom.xml", "build.gradle", "build.gradle.kts");
+    private static final Set<String> BUILD_FILES = Set.of("pom.xml", "build.gradle", "build.gradle.kts", "package.json", "pyproject.toml", "setup.py");
     private static final Set<String> SKIPPED = Set.of("node_modules", "target", "build", "atlas-out");
     private static final Pattern GRADLE_PROJECT = Pattern.compile("project\\(\\s*(?:path\\s*[:=]\\s*)?[\"']:?([\\w:.-]+)[\"']");
 
-    /** @param key the name other modules use for it: a Maven artifact, or a Gradle path */
+    private static final Pattern PYTHON_NAME = Pattern.compile("(?m)^\\s*name\\s*=\\s*[\"']([\\w.-]+)[\"']");
+    private static final Pattern PYTHON_NEED = Pattern.compile("[\"']([A-Za-z][\\w.-]*)(?:\\[[^]]*])?\\s*(?:[=<>~!@;].*?)?[\"']");
+
+    /** @param key the name other modules use for it: a Maven artifact, a Gradle path or the name of a package */
     private record Module(String folder, String key, Set<String> needs) {
     }
 
@@ -107,13 +115,43 @@ final class Components {
 
     private static void module(String folder, Path file, List<Module> modules) {
         if (modules.stream().anyMatch(m -> m.folder.equals(folder))) {
-            return; // a project with both build tools
+            return; // a project with two build tools, or a web page inside a Java module
         }
         if (file.endsWith("pom.xml")) {
             LocalLibraries.declared(file).ifPresent(d -> modules.add(new Module(folder, d.artifact(), d.dependencies())));
             return;
         }
         Set<String> needs = new LinkedHashSet<>();
+        if (file.endsWith("package.json")) {
+            try {
+                // JSON is also valid YAML.
+                if (new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(file)) instanceof Map<?, ?> all && all.get("name") instanceof String name) {
+                    for (String kind : List.of("dependencies", "devDependencies", "peerDependencies")) {
+                        if (all.get(kind) instanceof Map<?, ?> packages) {
+                            packages.keySet().forEach(k -> needs.add(String.valueOf(k)));
+                        }
+                    }
+                    modules.add(new Module(folder, name, needs));
+                }
+            } catch (IOException | YAMLException e) {
+                // A file that npm could not read either.
+            }
+            return;
+        }
+        if (file.endsWith("pyproject.toml") || file.endsWith("setup.py")) {
+            try {
+                String text = Files.readString(file);
+                Matcher name = PYTHON_NAME.matcher(text);
+                Matcher need = PYTHON_NEED.matcher(text);
+                while (need.find()) {
+                    needs.add(python(need.group(1)));
+                }
+                modules.add(new Module(folder, name.find() ? python(name.group(1)) : folder, needs));
+            } catch (IOException e) {
+                // Not text, so not a build file.
+            }
+            return;
+        }
         try {
             Matcher m = GRADLE_PROJECT.matcher(Files.readString(file));
             while (m.find()) {
@@ -123,5 +161,10 @@ final class Components {
             // Without the file's text the module is still known, only its links are not.
         }
         modules.add(new Module(folder, folder, needs));
+    }
+
+    /** Python treats {@code My_Package} and {@code my-package} as one name. */
+    private static String python(String name) {
+        return name.toLowerCase(Locale.ROOT).replaceAll("[-_.]+", "-");
     }
 }

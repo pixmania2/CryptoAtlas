@@ -62,10 +62,10 @@ public final class Evaluator {
     public record Made(Expr by, Frame frame) implements Value {
     }
 
-    record Items(List<Result> elements) implements Value {
+    public record Items(List<Result> elements) implements Value {
     }
 
-    record Entries(List<Map.Entry<Result, Result>> entries) implements Value {
+    public record Entries(List<Map.Entry<Result, Result>> entries) implements Value {
     }
 
     /** @param test true when the value comes only from test code */
@@ -83,7 +83,7 @@ public final class Evaluator {
      */
     public record Result(List<Traced> values, boolean open, String why) {
 
-        static final Result NOTHING = new Result(List.of(), false, null);
+        public static final Result NOTHING = new Result(List.of(), false, null);
 
         static Result of(Value value) {
             return new Result(List.of(new Traced(value, List.of(), false)), false, null);
@@ -93,7 +93,7 @@ public final class Evaluator {
             return new Result(List.of(), true, why);
         }
 
-        Result or(Result other) {
+        public Result or(Result other) {
             Map<Value, Traced> merged = new LinkedHashMap<>();
             for (List<Traced> side : List.of(values, other.values)) {
                 for (Traced t : side) {
@@ -110,7 +110,7 @@ public final class Evaluator {
             return new Result(values.stream().map(t -> t.via(step)).toList(), open, why);
         }
 
-        Result opened(String reason) {
+        public Result opened(String reason) {
             return new Result(values, true, why != null ? why : reason);
         }
 
@@ -169,9 +169,14 @@ public final class Evaluator {
     // ---------------------------------------------------------------- entry point
 
     public Result evaluate(Expr expr, Method method) {
+        return evaluate(expr, Frame.of(method));
+    }
+
+    /** Evaluates an expression where some of its surroundings are already known. */
+    public Result evaluate(Expr expr, Frame frame) {
         work = 0;
         active.clear();
-        return eval(expr, Frame.of(method), 0);
+        return eval(expr, frame, 0);
     }
 
     private Result eval(Expr expr, Frame frame, int depth) {
@@ -193,6 +198,8 @@ public final class Evaluator {
             case Expr.Supplied s -> supplied(s, depth);
             case Expr.Lambda l -> Result.of(new Made(l, frame));
             case Expr.Call c -> call(c, frame, depth);
+            case Expr.Dict d -> dictionary(d, frame, depth);
+            case Expr.Named n -> eval(n.value(), frame, depth + 1);
         };
     }
 
@@ -267,6 +274,9 @@ public final class Evaluator {
                 return Result.unknown("the argument " + param.name());
             }
             Result result = Result.NOTHING;
+            if (method.flexible && bound.values.isEmpty()) {
+                return initial(method, param, depth);
+            }
             if (method.varargs && index == method.params.size() - 1 && bound.values.size() != 1) {
                 return Result.of(new Items(bound.values.stream().map(v -> eval(v, bound.frame, depth + 1)).toList()));
             }
@@ -292,13 +302,18 @@ public final class Evaluator {
                 callers = callers.stream().filter(c -> project.isSubtype(selfType, c.caller().owner.name)).toList();
             }
             if (callers.isEmpty()) {
-                return Result.unknown("the argument " + param.name() + " of " + method.symbol() + ", which nothing here calls");
+                Result fallback = param.initial() == null ? Result.NOTHING : initial(method, param, depth);
+                return fallback.values.isEmpty() ? Result.unknown("the argument " + param.name() + " of " + method.symbol() + ", which nothing here calls")
+                        : fallback.opened("the argument " + param.name() + " of " + method.symbol());
             }
             Result production = Result.NOTHING;
             Result test = Result.NOTHING;
             for (Project.CallSite call : callers) {
-                Expr arg = index < call.args().size() ? call.args().get(index) : null;
+                Expr arg = method.flexible ? argument(method, index, call.args()) : index < call.args().size() ? call.args().get(index) : null;
                 if (arg == null) {
+                    if (method.flexible) {
+                        production = production.or(initial(method, param, depth));
+                    }
                     continue;
                 }
                 boolean spread = method.varargs && index == method.params.size() - 1 && call.args().size() != method.params.size();
@@ -306,11 +321,17 @@ public final class Evaluator {
                 Frame outer = inherited ? new Frame(call.caller(), null, frame.self) : Frame.of(call.caller());
                 Result r = eval(value, outer, depth + 1)
                         .via(step("passed to " + method.symbol() + " as " + param.name(), call.caller(), call.line()));
+                if (call.site() instanceof Expr.Call c && c.owner() == null && !r.values.isEmpty()) {
+                    r = r.opened("which object " + c.name() + " belongs to");
+                }
                 if (call.caller().owner.test) {
                     test = test.or(r.inTest(true));
                 } else {
                     production = production.or(r);
                 }
+            }
+            if (method.flexible && param.initial() != null && production.values.isEmpty() && !production.open) {
+                production = initial(method, param, depth).opened("the argument " + param.name() + " of " + method.symbol()); // only tests call it
             }
             // An unknown argument in a test says nothing about production code.
             return production.or(production.values.isEmpty() && !production.open ? test
@@ -320,9 +341,83 @@ public final class Evaluator {
         }
     }
 
+    private Result initial(Method method, Param param, int depth) {
+        return param.initial() == null ? Result.unknown("the argument " + param.name())
+                : eval(param.initial(), Frame.of(method), depth + 1).via(step("default of " + param.name(), method, method.line));
+    }
+
+    /** The argument a call gives for a parameter, by name or by position; null when it gives none. */
+    private static Expr argument(Method method, int index, List<Expr> args) {
+        String name = method.params.get(index).name();
+        for (Expr a : args) {
+            if (a instanceof Expr.Named n && n.name().equals(name)) {
+                return n;
+            }
+        }
+        return index < args.size() && !(args.get(index) instanceof Expr.Named) ? args.get(index) : null;
+    }
+
+    /** A dictionary. Copying members from something that can be one of several objects gives one result for each. */
+    private Result dictionary(Expr.Dict d, Frame frame, int depth) {
+        List<Traced> all = List.of(new Traced(new Entries(List.of()), List.of(), false));
+        for (Expr.Member m : d.members()) {
+            Result value = eval(m.value(), frame, depth + 1);
+            List<Traced> added = new ArrayList<>();
+            if (m.key() != null) {
+                added.add(new Traced(new Entries(List.of(Map.entry(eval(m.key(), frame, depth + 1), value))), List.of(), false));
+            } else {
+                value.values.stream().filter(t -> t.value() instanceof Entries).forEach(added::add);
+                if (value.open || added.size() < value.values.size()) {
+                    added.add(new Traced(new Entries(List.of(Map.entry(Result.unknown("a copied object"), Result.unknown("a copied object")))),
+                            List.of(), false));
+                }
+                if (added.isEmpty()) {
+                    continue; // copying nothing changes nothing
+                }
+            }
+            if (all.size() * added.size() > MAX_VALUES) {
+                return Result.unknown("too many possible values");
+            }
+            List<Traced> longer = new ArrayList<>();
+            for (Traced before : all) {
+                for (Traced more : added) {
+                    // A later member replaces an earlier one, so it goes first.
+                    List<Map.Entry<Result, Result>> entries = new ArrayList<>(((Entries) more.value()).entries);
+                    entries.addAll(((Entries) before.value()).entries);
+                    List<Step> trail = new ArrayList<>(before.trail());
+                    trail.addAll(more.trail());
+                    longer.add(new Traced(new Entries(entries), trail, before.test() || more.test()));
+                }
+            }
+            all = longer;
+        }
+        return new Result(all, false, null);
+    }
+
+    /** What a dictionary holds under a name. Nothing when it certainly holds nothing there. */
+    public static Result member(Entries e, String name) {
+        for (Map.Entry<Result, Result> entry : e.entries) {
+            if (entry.getKey().values.stream().anyMatch(k -> name.equals(text(k.value())))) {
+                return entry.getValue();
+            }
+            if (entry.getKey().values.isEmpty()) {
+                Result rest = member(new Entries(e.entries.subList(e.entries.indexOf(entry) + 1, e.entries.size())), name);
+                return rest.opened("a copied object");
+            }
+        }
+        return Result.NOTHING;
+    }
+
     // ---------------------------------------------------------------- fields
 
     private Result field(Expr.Field f, Frame frame, int depth) {
+        if (f.owner() == null && f.target() != null) {
+            Result object = eval(f.target(), frame, depth + 1);
+            if (object.values.stream().anyMatch(t -> t.value() instanceof Entries || t.value() instanceof Const)) {
+                return object.map(v -> v instanceof Entries e ? member(e, f.name())
+                        : v instanceof Const && f.name().equals("value") ? Result.of(v) : Result.unknown("the field " + f.name()));
+            }
+        }
         CodeUnit owner = project.fieldOwner(f.owner(), f.name());
         if (owner == null) {
             if (f.name().equals("length")) {
@@ -432,6 +527,11 @@ public final class Evaluator {
         int last = method.params.size() - 1;
         for (int i = 0; i <= last; i++) {
             boolean rest = method.varargs && i == last;
+            if (method.flexible && !rest) {
+                Expr given = argument(method, i, args);
+                bindings.put(method.params.get(i).name(), new Bound(given == null ? List.of() : List.of(given), frame));
+                continue;
+            }
             List<Expr> values = rest ? args.subList(Math.min(i, args.size()), args.size()) : List.of(args.get(i));
             bindings.put(method.params.get(i).name(), new Bound(List.copyOf(values), frame));
         }
@@ -524,6 +624,9 @@ public final class Evaluator {
     private static Result pick(Value collection, Result index) {
         if (collection instanceof Const) {
             return Result.of(collection); // the content of an Optional
+        }
+        if (collection instanceof Entries e) {
+            return lookup(e.entries, index, Result.NOTHING);
         }
         if (!(collection instanceof Items items)) {
             return Result.unknown("an element of a collection");
@@ -717,6 +820,9 @@ public final class Evaluator {
             }
             default -> {
             }
+        }
+        if (owner.startsWith("js:") || owner.startsWith("py:")) {
+            return Result.of(new Made(c, frame)); // the rules say what this object is
         }
         if (c.target() == null) {
             // Remember which factory call made an object, so a later initialize(2048) can be matched to it.

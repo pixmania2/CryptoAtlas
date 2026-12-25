@@ -64,7 +64,7 @@ import { count } from './words';
             @if (c.reducedConfidence.length) {
               <li>
                 <details>
-                  <summary>{{ text(c.reducedConfidence.length, 'file') }} read with less certainty, because a library was not available</summary>
+                  <summary>{{ text(c.reducedConfidence.length, 'file') }} read with less certainty, because a library was not available or part of the file could not be parsed</summary>
                   <p class="mono">@for (f of c.reducedConfidence; track f) {{{ f }}<br />}</p>
                 </details>
               </li>

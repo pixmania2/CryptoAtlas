@@ -69,6 +69,7 @@ public final class ConfigCollector {
     private final Set<String> passwords = new LinkedHashSet<>();
     private final List<Path> stores = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
+    private final List<String> templates = new ArrayList<>();
     private int files;
     private Path root;
 
@@ -120,6 +121,10 @@ public final class ConfigCollector {
             notes.add(locked.size() + (locked.size() == 1 ? " key store is" : " key stores are")
                     + " locked with a password not found in the settings: " + String.join(", ", locked.subList(0, Math.min(3, locked.size())))
                     + (locked.size() > 3 ? " and " + (locked.size() - 3) + " more" : ""));
+        }
+        if (!templates.isEmpty()) {
+            notes.add((templates.size() == 1 ? templates.getFirst() + " is a template, so its settings were"
+                    : templates.size() + " files are templates, such as " + templates.getFirst() + ", so their settings were") + " not read");
         }
         return new Result(findings, files, notes);
     }
@@ -309,7 +314,7 @@ public final class ConfigCollector {
             if (!text.contains("{{")) {
                 notes.add(path + " is not valid YAML, so its settings were not read");
             } else {
-                notes.add(path + " is a template, so its settings were not read");
+                templates.add(path);
             }
         }
     }

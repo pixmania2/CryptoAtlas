@@ -38,10 +38,10 @@ const MOST = 200;
         } @else if (busy()) {
           <div class="replay">
             <p role="status">{{ data.value().replay?.progress || 'Waiting for a worker' }}</p>
-            <button class="button" type="button" (click)="cancel()">Cancel</button>
+            <button [hidden]="!state.may('EDITOR')" class="button" type="button" (click)="cancel()">Cancel</button>
           </div>
         } @else {
-          <form class="replay" (submit)="replay($event, steps.value, most.value)">
+          <form [hidden]="!state.may('EDITOR')" class="replay" (submit)="replay($event, steps.value, most.value)">
             <label class="field">
               Look at
               <select #steps name="steps">
@@ -395,7 +395,7 @@ export class HistoryPage {
   protected readonly problem = signal('');
   protected readonly fine = signal(false);
 
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   private readonly http = inject(HttpClient);
   /** A finished scan adds a moment. */
   private readonly newest = computed(() => this.state.applications().find((a) => a.id === this.application())?.latest?.id);

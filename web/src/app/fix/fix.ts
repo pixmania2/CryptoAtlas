@@ -36,7 +36,7 @@ import { WrittenPlanCard } from './plan';
           <div class="panel now">
             <p role="status">{{ f.progress || 'Waiting for its turn' }}</p>
             <p class="quiet">The first try in a project takes longest, because its libraries and the containers have to be downloaded.</p>
-            <button type="button" class="button" (click)="cancel()">Cancel</button>
+            <button [hidden]="!state.may('EDITOR')" type="button" class="button" (click)="cancel()">Cancel</button>
           </div>
         } @else if (f.status === 'FAILED') {
           <p class="problem" role="alert">{{ f.problem }}</p>
@@ -56,7 +56,7 @@ import { WrittenPlanCard } from './plan';
                   @if (f.branch) {
                     <p role="status">Branch <span class="mono">{{ f.branch }}</span> is in your repository. Nothing was checked out, merged or pushed.</p>
                   } @else if (r.commit) {
-                    <button type="button" class="button primary" [disabled]="working()" (click)="branch()">Create a branch</button>
+                    <button [hidden]="!state.may('EDITOR')" type="button" class="button primary" [disabled]="working()" (click)="branch()">Create a branch</button>
                   }
                 }
                 <a [href]="'/api/fixes/' + f.id + '/evidence'" download>Download the evidence</a>
@@ -245,7 +245,7 @@ export class FixPage {
   protected readonly working = signal(false);
   protected readonly problem = signal('');
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly detail = httpResource<FixDetail>(() => `/api/fixes/${this.fix()}`);
   protected readonly busy = computed(() => this.detail.hasValue() && isBusy(this.detail.value().fix));
   private readonly report = computed(() => (this.detail.hasValue() ? this.detail.value().report : null));

@@ -1,0 +1,11 @@
+{
+  "name": "@fernway/checkout-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checkout pages of Fernway Payments. Part of the demo lab: its cryptography is planted on purpose.",
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

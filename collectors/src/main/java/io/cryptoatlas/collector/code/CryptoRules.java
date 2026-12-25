@@ -20,8 +20,15 @@ import java.util.stream.Stream;
 /** The rules that say which library calls, constructors and constants are cryptography. */
 public final class CryptoRules {
 
-    /** @param arg argument index, {@code -1} for the last one, or null when {@code value} is fixed */
-    public record Rule(String id, String scheme, Integer arg, String value, boolean textOnly) {
+    /**
+     * @param arg      argument index, {@code -1} for the last one, or null when {@code value} is fixed
+     * @param template how to write the name when the argument is an object that has a rule of its own: {@code "{}/GCM/NoPadding"}
+     */
+    public record Rule(String id, String scheme, Integer arg, String value, String template, boolean textOnly) {
+
+        public Rule(String id, String scheme, Integer arg, String value, boolean textOnly) {
+            this(id, scheme, arg, value, null, textOnly);
+        }
     }
 
     private final Map<String, Rule> calls = new HashMap<>();
@@ -44,6 +51,16 @@ public final class CryptoRules {
             if (r.containsKey("package")) {
                 ((Map<String, String>) r.get("values")).forEach((type, value) ->
                         constructors.put(r.get("package") + "." + type, rule(r, value)));
+            } else if (r.containsKey("names")) {
+                ((Map<String, String>) r.get("names")).forEach((types, value) -> {
+                    String prefix = types.substring(0, types.indexOf('('));
+                    for (String type : types.substring(prefix.length() + 1, types.length() - 1).split("\\|")) {
+                        constructors.put(prefix + type, rule(r, value));
+                    }
+                });
+            } else if (r.containsKey("types")) {
+                ((Map<String, String>) r.get("types")).forEach((type, template) -> constructors.put(type, new Rule((String) r.get("id"),
+                        (String) r.get("scheme"), (Integer) r.get("arg"), null, template, false)));
             } else {
                 constructors.put((String) r.get("type"), rule(r, (String) r.get("value")));
             }
@@ -65,7 +82,7 @@ public final class CryptoRules {
     private static Rule rule(Map<String, Object> r, String value) {
         Object arg = r.get("arg");
         return new Rule((String) r.get("id"), (String) r.get("scheme"),
-                arg == null ? null : arg.equals("last") ? -1 : (Integer) arg, value, Boolean.TRUE.equals(r.get("textOnly")));
+                arg == null ? null : arg.equals("last") ? -1 : (Integer) arg, value, (String) r.get("template"), Boolean.TRUE.equals(r.get("textOnly")));
     }
 
     public Rule call(String owner, String method) {

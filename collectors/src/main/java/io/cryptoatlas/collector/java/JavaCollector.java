@@ -46,7 +46,7 @@ public final class JavaCollector {
             ".git", ".gradle", ".idea", ".mvn", "node_modules", "target", "build", "out", "dist", "bin");
     /** File types that can hold cryptography and that no collector reads yet. */
     private static final Set<String> OTHER_SOURCES = Set.of(
-            "kt", "kts", "scala", "groovy", "js", "jsx", "ts", "tsx", "py", "go", "rs", "c", "cc", "cpp", "h", "cs", "rb",
+            "kt", "kts", "scala", "groovy", "ipynb", "go", "rs", "c", "cc", "cpp", "h", "cs", "rb",
             "php", "tf");
     private static final Pattern PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
 

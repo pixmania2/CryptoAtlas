@@ -39,7 +39,7 @@ import { OutcomeMark } from './outcome';
         @let d = data.value()!;
         @if (untried().length) {
           <p>
-            <button type="button" class="button primary" [disabled]="asking()" (click)="test(untried())">
+            <button [hidden]="!state.may('EDITOR')" type="button" class="button primary" [disabled]="asking()" (click)="test(untried())">
               {{ untried().length === 1 ? 'Test the one that was not tried' : 'Test all ' + untried().length + ' that were not tried' }}
             </button>
           </p>
@@ -64,7 +64,7 @@ import { OutcomeMark } from './outcome';
                       <a [routerLink]="['/fixes', f.id]"><atlas-outcome [outcome]="mark(f)" [text]="standing(f)" /><span class="hidden"> for {{ p.algorithm }} in {{ p.place }}</span></a>
                     }
                     @if (!p.latest || p.latest.status === 'FAILED' || p.latest.status === 'CANCELLED') {
-                      <button type="button" class="button" [disabled]="asking()" (click)="test([p.findingId])">Test<span class="hidden"> the fix for {{ p.algorithm }} in {{ p.place }}</span></button>
+                      <button [hidden]="!state.may('EDITOR')" type="button" class="button" [disabled]="asking()" (click)="test([p.findingId])">Test<span class="hidden"> the fix for {{ p.algorithm }} in {{ p.place }}</span></button>
                     }
                   </div>
                 </li>
@@ -139,7 +139,7 @@ export class FixLabPage {
   protected readonly asking = signal(false);
   protected readonly problem = signal('');
   private readonly http = inject(HttpClient);
-  private readonly state = inject(AtlasState);
+  protected readonly state = inject(AtlasState);
   protected readonly data = httpResource<Fixable>(() => `/api/applications/${this.application()}/fixable`);
   private readonly places = computed(() => (this.data.hasValue() ? this.data.value().groups.flatMap((g) => g.places) : []));
   protected readonly total = computed(() => this.places().length);

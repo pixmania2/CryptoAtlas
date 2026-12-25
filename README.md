@@ -2,12 +2,12 @@
 
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
 
-This is milestone 6 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
+It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
 
 | Where it looks | What that proves |
 |---|---|
-| Java source | The code names the algorithm |
+| Source code in Java, JavaScript, TypeScript and Python | The code names the algorithm |
 | Compiled classes and library jars | The application can reach the call |
 | Settings, certificates, keys and key stores | The system is set up to use it |
 | A recording of the running program | It was really used |
@@ -21,6 +21,9 @@ the evidence behind every finding, and what the scan could not see. It then show
 plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch. It replays the past of a repository to show which commit brought what, and
 it can stop a pull request that adds weak cryptography.
 
+It works for one person or a team, and an AI assistant can ask it questions. AI is optional and never decides that something
+is safe.
+
 ## Try it
 
 You need [JDK 25](https://adoptium.net/temurin/releases/?version=25). Maven is downloaded for you on the first build.
@@ -33,8 +36,8 @@ atlas-server.cmd
 ```
 
 Open <http://localhost:8787>, add the full path of the `lab` folder and start a scan. `lab` is Fernway Payments, a
-made-up company whose code has weak and quantum-breakable cryptography planted in it. Any other folder with a Java
-project works the same way. Press Ctrl+C in the window to stop the server.
+made-up company whose code has weak and quantum-breakable cryptography planted in it. Any other folder with
+code works the same way. Press Ctrl+C in the window to stop the server.
 
 You need no database. The server brings its own PostgreSQL and keeps everything in the `.crypto-atlas` folder of your
 user account. Delete that folder to start again from nothing.
@@ -52,6 +55,7 @@ user account. Delete that folder to start again from nothing.
 | History | What came, what went, and which commit brought it? Compares any two releases, commits or scans |
 | Coverage | What did the scan not see? |
 | Activity | Who asked for what, and when? |
+| Team | Who may sign in, and what may each of them do? |
 
 ## Without a browser
 
@@ -121,6 +125,20 @@ atlas.cmd history .
 On GitHub, a workflow with five lines checks every pull request. [docs/drift.md](docs/drift.md) has it, and explains the
 policy, the exceptions and the limits.
 
+## Share it, and ask it questions
+
+Add an account under Team, and everybody has to sign in from then on. There are three roles: viewer, editor and
+administrator. [docs/server.md](docs/server.md) says how other computers reach the server over an encrypted connection.
+
+An AI assistant that speaks the Model Context Protocol can read the inventory:
+
+```
+claude mcp add --transport http crypto-atlas http://localhost:8787/mcp
+```
+
+You can also let a language model explain a finding or draft a change where no recipe fits, either Claude or a model on
+your own computer. It is off until you choose one, and you see what is sent before it is sent. [docs/ai.md](docs/ai.md) explains both.
+
 ## What you get
 
 A scan from the command line writes three files to `atlas-out`:
@@ -164,8 +182,10 @@ List only servers you are allowed to test. Crypto Atlas contacts no other addres
 
 ## What it keeps to itself
 
-Nothing leaves your computer. Testing a fix downloads libraries and container images, and sends nothing of yours. The server answers only this computer, and refuses requests that other web sites try to
-send it. It has no login yet, so anyone who can use this computer while it runs can open it. Private keys and passwords are never written to a report. For a key, only its kind, its
+Nothing leaves your computer unless you choose a language model on the internet or connect an assistant that runs there. Testing a fix downloads
+libraries and container images, and sends nothing of yours. The server answers only this computer until you set it up for
+a team, and refuses requests that other web sites try to send it. Before you add the first account, anyone who can use this
+computer while it runs can open it. Private keys and passwords are never written to a report. For a key, only its kind, its
 size and a fingerprint of the public part are kept.
 
 ## How accurate it is
@@ -173,9 +193,15 @@ size and a fingerprint of the public part are kept.
 It catches nearly every planted use in the test sets now. The fairer numbers are from the first look at unfamiliar
 cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and the known gaps.
 
+[docs/comparison.md](docs/comparison.md) runs three other tools on the same code, and says where they are better.
+
 ## What it does not do yet
 
-It reads Java only. Other languages and team logins come in the last milestone.
+- It reads no Go, C#, C++, Rust, Kotlin, PHP or Ruby.
+- Compiled code and recordings work for Java programs only.
+- Of the 15 recipes, those that change code change Java. The others change settings and scripts. Python and JavaScript get
+  written plans.
+- There is no sign-in through a company directory.
 
 ## The code
 
@@ -188,7 +214,7 @@ It reads Java only. Other languages and team logins come in the last milestone.
 | `server` | The web server, its database and the API |
 | `worker` | The separate program that runs scans and fixes for the server |
 | `web` | The web app |
-| `benchmark` | Accuracy scoring and the regression sets |
+| `benchmark` | Accuracy scoring, the regression sets and the comparison with other tools |
 | `lab` | Fernway Payments and its answer keys |
 
 [docs/engine.md](docs/engine.md) explains how the scanner works and how to add a rule.
@@ -196,3 +222,4 @@ It reads Java only. Other languages and team logins come in the last milestone.
 [docs/risk.md](docs/risk.md) explains the scores and the planner, with their sources.
 [docs/fixes.md](docs/fixes.md) explains the fix lab and how to add a recipe.
 [docs/drift.md](docs/drift.md) explains the gate, the policy and the history.
+[docs/ai.md](docs/ai.md) explains what AI may do, and what is sent to it.

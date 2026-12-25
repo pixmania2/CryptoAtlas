@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, numberAttribute, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AssistantCard } from './assistant';
 import { AdviceCard } from './fix/advice';
 import { ConflictCard } from './conflict';
 import { Hero } from './hero';
@@ -15,7 +16,7 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
 const FIELDS: Record<Verdict, 1 | 2 | 3 | 4 | 5> = { WEAK: 3, QUANTUM: 4, WITHDRAWN: 5, UNKNOWN: 1, OK: 1 };
 
 @Component({
-  imports: [AdviceCard, ConflictCard, Hero, RouterLink, SceneView, VerdictMark, Working],
+  imports: [AdviceCard, AssistantCard, ConflictCard, Hero, RouterLink, SceneView, VerdictMark, Working],
   template: `
     @if (detail.hasValue()) {
       @let d = detail.value()!;
@@ -67,7 +68,10 @@ const FIELDS: Record<Verdict, 1 | 2 | 3 | 4 | 5> = { WEAK: 3, QUANTUM: 4, WITHDR
         <atlas-working [scan]="scan()!" [finding]="d.finding.id" />
 
         @if (d.finding.context === 'PRODUCTION') {
-          <atlas-advice [application]="application()" [scan]="scan()!" [finding]="d.finding.id" />
+          @for (id of [d.finding.id]; track id) {
+            <atlas-assistant [scan]="scan()!" [finding]="id" />
+            <atlas-advice [application]="application()" [scan]="scan()!" [finding]="id" />
+          }
         }
 
         <section>

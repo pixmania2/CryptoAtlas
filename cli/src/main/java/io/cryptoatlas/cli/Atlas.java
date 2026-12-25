@@ -6,7 +6,8 @@ import picocli.CommandLine.Command;
 
 @Command(name = "atlas", mixinStandardHelpOptions = true, version = "Crypto Atlas " + Product.VERSION,
         description = "Finds the cryptography in your software and shows what a quantum computer would break.",
-        subcommands = {ScanCommand.class, ExplainCommand.class, PlanCommand.class, FixCommand.class, GateCommand.class, HistoryCommand.class, RecordCommand.class})
+        subcommands = {ScanCommand.class, ExplainCommand.class, PlanCommand.class, FixCommand.class, GateCommand.class, HistoryCommand.class, RecordCommand.class,
+        McpCommand.class})
 public final class Atlas {
 
     public static void main(String[] args) {

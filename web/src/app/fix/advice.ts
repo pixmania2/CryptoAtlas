@@ -2,7 +2,8 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { explain } from '../state';
+import { AssistantCard } from '../assistant';
+import { AtlasState, explain } from '../state';
 import { Advice, Fix, isBusy, mark, standing } from './model';
 import { OutcomeMark } from './outcome';
 import { WrittenPlanCard } from './plan';
@@ -10,13 +11,20 @@ import { WrittenPlanCard } from './plan';
 /** On the page of a finding: what can be done about it. */
 @Component({
   selector: 'atlas-advice',
-  imports: [OutcomeMark, RouterLink, WrittenPlanCard],
+  imports: [AssistantCard, OutcomeMark, RouterLink, WrittenPlanCard],
   template: `
     @if (advice.hasValue() && advice.value(); as a) {
       <h2>Fix</h2>
       <div class="panel">
         @if (a.plan) {
           <atlas-written-plan [plan]="a.plan" />
+          @if (a.latest; as f) {
+            <div class="row">
+              <atlas-outcome [outcome]="mark(f)" [text]="standing(f)" />
+              <a [routerLink]="['/fixes', f.id]">{{ f.title }}</a>
+            </div>
+          }
+
         } @else {
           <h3>{{ a.title }}</h3>
           <p>
@@ -28,12 +36,15 @@ import { WrittenPlanCard } from './plan';
               <a [routerLink]="['/fixes', f.id]">{{ f.status === 'DONE' ? 'See the evidence' : 'Follow it' }}</a>
             }
             @if (!busy(a.latest)) {
-              <button type="button" class="button" [class.primary]="!a.latest" [disabled]="asking()" (click)="test()">{{ a.latest ? 'Test it again' : 'Test this fix' }}</button>
+              <button [hidden]="!state.may('EDITOR')" type="button" class="button" [class.primary]="!a.latest" [disabled]="asking()" (click)="test()">{{ a.latest ? 'Test it again' : 'Test this fix' }}</button>
             }
           </div>
           @if (problem()) {
             <p class="problem" role="alert">{{ problem() }}</p>
           }
+        }
+        @if (a.draft && !busy(a.latest)) {
+          <atlas-assistant [scan]="scan()" [finding]="finding()" [draft]="true" />
         }
       </div>
     }
@@ -69,6 +80,7 @@ export class AdviceCard {
   protected readonly asking = signal(false);
   protected readonly problem = signal('');
   private readonly http = inject(HttpClient);
+  protected readonly state = inject(AtlasState);
   private readonly router = inject(Router);
   protected readonly advice = httpResource<Advice | null>(() => `/api/scans/${this.scan()}/findings/${encodeURIComponent(this.finding())}/fix`);
 

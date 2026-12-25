@@ -17,12 +17,13 @@ import { AuditEntry } from './model';
         <div class="scroll panel" tabindex="0" role="region" aria-label="Activities">
           <table>
             <thead>
-              <tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Application</th><th scope="col">Details</th></tr>
+              <tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Application</th><th scope="col">Details</th></tr>
             </thead>
             <tbody>
               @for (e of entries.value(); track $index) {
                 <tr>
                   <td class="number">{{ e.at | date: 'd MMM y, HH:mm:ss' }}</td>
+                  <td>{{ e.who || '–' }}</td>
                   <td><span class="what" [class]="kind(e.action)">{{ e.action }}</span></td>
                   <td>{{ e.subject }}</td>
                   <td class="quiet">{{ e.detail }}</td>

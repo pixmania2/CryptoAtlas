@@ -50,6 +50,26 @@ class JavaCollectorTest {
     }
 
     @Test
+    void combinesBouncyCastleObjectsThatWorkOnEachOther() throws Exception {
+        source("src/main/java/Vault.java", """
+                import org.bouncycastle.crypto.BlockCipher;
+                import org.bouncycastle.crypto.engines.AESEngine;
+                import org.bouncycastle.crypto.digests.SHA256Digest;
+                import org.bouncycastle.crypto.macs.HMac;
+                import org.bouncycastle.crypto.modes.GCMBlockCipher;
+                import org.bouncycastle.pqc.crypto.mldsa.MLDSASigner;
+                class Vault {
+                    BlockCipher engine = new AESEngine();
+                    Object cipher() { return new GCMBlockCipher(engine); }
+                    Object unknown(BlockCipher other) { return new GCMBlockCipher(other); }
+                    Object mac() { return new HMac(new SHA256Digest()); }
+                    Object signer() { return new MLDSASigner(); }
+                }
+                """);
+        assertEquals(Set.of("AES", "AES-GCM", "SHA-256", "HMAC-SHA-256", "ML-DSA"), names(scan().findings()));
+    }
+
+    @Test
     void readsADefaultFromSpringSettings() throws Exception {
         source("src/main/resources/application.properties", "app.hash=MD5\n");
         source("src/main/java/Hashes.java", """
