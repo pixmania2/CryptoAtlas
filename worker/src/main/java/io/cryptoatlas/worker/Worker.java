@@ -3,6 +3,8 @@ package io.cryptoatlas.worker;
 import io.cryptoatlas.collector.ProjectScan;
 import io.cryptoatlas.core.Product;
 import io.cryptoatlas.core.model.ScanResult;
+import io.cryptoatlas.fix.FixLab;
+import io.cryptoatlas.fix.FixOptions;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -16,9 +18,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 /**
- * Fetches scans from the server, runs them and sends the results back. It is a program of its own so that a scan that
+ * Fetches scans or fixes from the server, runs them and sends the results back. It is a program of its own so that a scan that
  * needs too much memory, or a harmful project, never touches the server.
  */
 public final class Worker {
@@ -34,6 +37,18 @@ public final class Worker {
     record Job(long scanId, String folder, Options options) {
     }
 
+    record FixJob(long fixId, String folder, String findingId, String home) {
+    }
+
+    /**
+     * One job, whatever its kind.
+     *
+     * @param path where its progress and result go
+     * @param stop ends what the job started outside this program
+     */
+    private record Work(String name, String path, Callable<Object> task, Runnable stop) {
+    }
+
     record Answer(boolean carryOn) {
     }
 
@@ -42,11 +57,13 @@ public final class Worker {
     private final JsonMapper json = JsonMapper.builder().build();
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5))
             .proxy(HttpClient.Builder.NO_PROXY).build();
+    private final boolean fixes;
     private volatile String progress = "";
 
-    private Worker(URI server, String token) {
+    private Worker(URI server, String token, boolean fixes) {
         this.server = server;
         this.token = token;
+        this.fixes = fixes;
     }
 
     public static void main(String[] args) throws InterruptedException {
@@ -56,17 +73,17 @@ public final class Worker {
             System.err.println("Set ATLAS_SERVER and ATLAS_WORKER_TOKEN. The Crypto Atlas server starts its own workers, so this is rarely needed.");
             System.exit(2);
         }
-        new Worker(URI.create(server), token).work();
+        new Worker(URI.create(server), token, "fixes".equals(System.getenv("ATLAS_WORKER_LANE"))).work();
     }
 
     private void work() throws InterruptedException {
         Instant heard = Instant.now();
         while (true) {
             try {
-                HttpResponse<String> answer = post("/worker/claim", "");
+                HttpResponse<String> answer = post(fixes ? "/worker/fixes/claim" : "/worker/claim", "");
                 heard = Instant.now();
                 if (answer.statusCode() == 200) {
-                    run(json.readValue(answer.body(), Job.class));
+                    run(fixes ? fix(json.readValue(answer.body(), FixJob.class)) : scan(json.readValue(answer.body(), Job.class)));
                     heard = Instant.now();
                     continue;
                 }
@@ -84,26 +101,39 @@ public final class Worker {
         }
     }
 
-    private void run(Job job) throws IOException, InterruptedException {
-        log("Scan " + job.scanId + " of " + job.folder);
+    private void run(Work work) throws IOException, InterruptedException {
+        log(work.name);
         progress = "Reading the project";
-        Thread heartbeat = Thread.ofPlatform().daemon().start(() -> heartbeat(job));
-        String path = "/worker/scans/" + job.scanId;
+        Thread heartbeat = Thread.ofPlatform().daemon().start(() -> heartbeat(work));
         try {
-            ScanResult result = scan(job);
-            stop(heartbeat); // a stored scan is no longer running, which a heartbeat would take for a cancelled one
-            HttpResponse<String> answer = post(path + "/result", json.writeValueAsString(result));
+            Object result = work.task.call();
+            stop(heartbeat); // a stored result is no longer running, which a heartbeat would take for a cancelled job
+            HttpResponse<String> answer = post(work.path + "/result", json.writeValueAsString(result));
             if (answer.statusCode() != 204) {
                 throw new IOException("The server could not store the result (" + answer.statusCode() + ")");
             }
-        } catch (IOException | RuntimeException | StackOverflowError e) {
-            log("Scan " + job.scanId + " failed");
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception | StackOverflowError e) {
+            log(work.name + " failed");
             e.printStackTrace();
             String text = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            post(path + "/failure", json.writeValueAsString(Map.of("text", text)));
+            post(work.path + "/failure", json.writeValueAsString(Map.of("text", text)));
         } finally {
             stop(heartbeat);
         }
+    }
+
+    private Work scan(Job job) {
+        return new Work("Scan " + job.scanId + " of " + job.folder, "/worker/scans/" + job.scanId, () -> result(job), () -> { });
+    }
+
+    private Work fix(FixJob job) {
+        FixLab lab = new FixLab(FixOptions.fromEnvironment(Path.of(job.home)), text -> progress = text);
+        return new Work("Fix " + job.fixId + " in " + job.folder, "/worker/fixes/" + job.fixId, () -> {
+            lab.clean(); // only one worker does fixes, so whatever is still there was left behind
+            return lab.run(Path.of(job.folder), job.findingId);
+        }, lab::stop);
     }
 
     private static void stop(Thread heartbeat) throws InterruptedException {
@@ -111,7 +141,7 @@ public final class Worker {
         heartbeat.join();
     }
 
-    private ScanResult scan(Job job) throws IOException {
+    private ScanResult result(Job job) throws IOException {
         Path folder = Path.of(job.folder);
         if (!Files.isDirectory(folder)) {
             throw new IOException("There is no folder at " + folder);
@@ -127,14 +157,15 @@ public final class Worker {
         return new ProjectScan(options, text -> progress = text).run(folder, Product.VERSION);
     }
 
-    private void heartbeat(Job job) {
+    private void heartbeat(Work work) {
         try {
             while (true) {
                 try {
-                    HttpResponse<String> answer = post("/worker/scans/" + job.scanId + "/progress", json.writeValueAsString(Map.of("text", progress)));
+                    HttpResponse<String> answer = post(work.path + "/progress", json.writeValueAsString(Map.of("text", progress)));
                     if (answer.statusCode() == 200 && !json.readValue(answer.body(), Answer.class).carryOn()) {
-                        log("Scan " + job.scanId + " is no longer wanted");
-                        Runtime.getRuntime().halt(0); // the server starts a new worker for the next scan
+                        log(work.name + " is no longer wanted");
+                        work.stop.run();
+                        Runtime.getRuntime().halt(0); // the server starts a new worker for the next job
                     }
                 } catch (IOException e) {
                     log("No answer to a heartbeat: " + e);

@@ -1,0 +1,67 @@
+//PACKAGE
+
+import java.security.InvalidAlgorithmParameterException;
+import java.security.InvalidKeyException;
+import java.security.Key;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import javax.crypto.BadPaddingException;
+import javax.crypto.Cipher;
+import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.NoSuchPaddingException;
+import javax.crypto.spec.GCMParameterSpec;
+
+/**
+ * AES-GCM, which notices when data was changed. The result is a mark of 8 bytes, a new random value of 12 bytes and the
+ * encrypted data. Data without the mark is from before and is still read the old way.
+ */
+final class AuthenticatedAes {
+
+    private static final byte[] MARK = {(byte) 0xC1, (byte) 0x8E, 'G', 'C', 'M', (byte) 0x9D, (byte) 0xF7, 1};
+    private static final int RANDOM_BYTES = 12;
+    private static final int TAG_BITS = 128;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private AuthenticatedAes() {
+    }
+
+    static byte[] encrypt(Key key, byte[] data) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,
+            IllegalBlockSizeException, BadPaddingException {
+        byte[] random = new byte[RANDOM_BYTES];
+        RANDOM.nextBytes(random);
+        byte[] secret = cipher(Cipher.ENCRYPT_MODE, key, random).doFinal(data);
+        byte[] result = Arrays.copyOf(MARK, MARK.length + RANDOM_BYTES + secret.length);
+        System.arraycopy(random, 0, result, MARK.length, RANDOM_BYTES);
+        System.arraycopy(secret, 0, result, MARK.length + RANDOM_BYTES, secret.length);
+        return result;
+    }
+
+    static byte[] decrypt(Key key, byte[] stored) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,
+            IllegalBlockSizeException, BadPaddingException {
+        int start = MARK.length + RANDOM_BYTES;
+        if (stored.length < start + TAG_BITS / 8 || !Arrays.equals(MARK, Arrays.copyOf(stored, MARK.length))) {
+            return decryptOld(key, stored);
+        }
+        byte[] random = Arrays.copyOfRange(stored, MARK.length, start);
+        return cipher(Cipher.DECRYPT_MODE, key, random).doFinal(stored, start, stored.length - start);
+    }
+
+    /** Reads data from before the change. Delete this once all stored data was encrypted again. */
+    private static byte[] decryptOld(Key key, byte[] stored) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,
+            IllegalBlockSizeException, BadPaddingException {
+        Cipher cipher = Cipher.getInstance("OLD_NAME");
+        cipher.init(Cipher.DECRYPT_MODE, key);
+        return cipher.doFinal(stored);
+    }
+
+    private static Cipher cipher(int mode, Key key, byte[] random) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        try {
+            cipher.init(mode, key, new GCMParameterSpec(TAG_BITS, random));
+        } catch (InvalidAlgorithmParameterException e) {
+            throw new IllegalStateException(e); // these sizes are always allowed
+        }
+        return cipher;
+    }
+}

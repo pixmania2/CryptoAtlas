@@ -15,6 +15,7 @@ import { AtlasState } from './state';
         <a [routerLink]="['/applications', app.id, 'inventory']" routerLinkActive="here" ariaCurrentWhenActive="page">Inventory</a>
         <a [routerLink]="['/applications', app.id, 'exposure']" routerLinkActive="here" ariaCurrentWhenActive="page">Exposure</a>
         <a [routerLink]="['/applications', app.id, 'planner']" routerLinkActive="here" ariaCurrentWhenActive="page">Planner</a>
+        <a [routerLink]="['/applications', app.id, 'fixes']" routerLinkActive="here" ariaCurrentWhenActive="page">Fix lab</a>
         <a [routerLink]="['/applications', app.id, 'coverage']" routerLinkActive="here" ariaCurrentWhenActive="page">Coverage</a>
       }
       <a routerLink="/activity" routerLinkActive="here" ariaCurrentWhenActive="page">Activity</a>

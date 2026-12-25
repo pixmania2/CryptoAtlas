@@ -51,4 +51,4 @@ settings:
   "certs/x.pem": [ECDH-X25519]
   "certs/k1.pem": [EC-secp256k1]
   "certs/trust.p12": [RSA-2048, RSASSA-PKCS1-SHA-256]
-  "certs/sealed.pem": [unresolved]
+  "certs/sealed.pem": [unresolved, AES-256-CBC]

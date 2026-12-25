@@ -170,6 +170,42 @@ test('scores a part again after someone says how critical it is', async () => {
   await expect(total).toHaveText(before!);
 });
 
+test('lists what can be fixed and gives a written plan for the rest', async () => {
+  await page.getByRole('link', { name: 'Fix lab' }).click();
+  await expect(page.getByRole('heading', { name: 'Fix lab', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Replace an old hash by SHA-256', exact: true })).toBeVisible();
+  await accessible();
+
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await page.getByLabel('Search').fill('PartnerSignature');
+  await expect(page.locator('tbody tr').first()).toContainText('PartnerSignature');
+  await page.locator('tbody a').first().click();
+  await expect(page.getByRole('heading', { name: 'Fix', exact: true })).toBeVisible();
+  await expect(page.getByText('Written plan.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Test this fix' })).toHaveCount(0);
+  await accessible();
+});
+
+test('tests a fix, cancels one and shows the evidence', async () => {
+  test.skip(!process.env['ATLAS_TEST_DOCKER'], 'needs Docker; set ATLAS_TEST_DOCKER=true');
+  test.setTimeout(400_000);
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await page.getByLabel('Search').fill('make-keys.sh');
+  await expect(page.locator('tbody tr').first()).toContainText('make-keys.sh');
+  await page.locator('tbody a', { hasText: 'RSA-1024' }).first().click();
+  await page.getByRole('button', { name: 'Test this fix' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('This was cancelled before it was finished.')).toBeVisible();
+  await page.getByRole('link', { name: 'RSA-1024' }).click();
+  await page.getByRole('button', { name: 'Test it again' }).click();
+  await expect(page.getByRole('heading', { name: 'All six steps passed' })).toBeVisible({ timeout: 360_000 });
+  await expect(page.getByRole('button', { name: 'Create a branch' })).toBeVisible(); // not pressed, because the lab is part of this repository
+  await expect(page.getByLabel('The change, as a diff')).toContainText('openssl genrsa -out backup.key 3072');
+  await accessible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download the evidence' }).click()]);
+  expect(readFileSync(await file.path(), 'utf8')).toContain('3072');
+});
+
 test('plans the work, answers what-if questions and compares plans', async () => {
   await page.getByRole('link', { name: 'Planner' }).click();
   const lead = page.getByRole('status').first();
@@ -197,7 +233,7 @@ test('plans the work, answers what-if questions and compares plans', async () =>
 
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure')]) {
+  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'fixes')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
     if (path.includes('applications')) {
