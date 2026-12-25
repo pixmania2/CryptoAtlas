@@ -10,6 +10,9 @@ import { AtlasState } from './state';
       <a class="skip" href="#content" (click)="skip($event, content)">Skip to content</a>
       <a class="brand" routerLink="/">Crypto Atlas</a>
       <a routerLink="/" routerLinkActive="here" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Applications</a>
+      @if (state.current(); as app) {
+        <a [routerLink]="['/applications', app.id, 'results']" routerLinkActive="here" ariaCurrentWhenActive="page">Results</a>
+      }
       <a routerLink="/map" routerLinkActive="here" ariaCurrentWhenActive="page">Map</a>
       @if (state.current(); as app) {
         <a [routerLink]="['/applications', app.id, 'inventory']" routerLinkActive="here" ariaCurrentWhenActive="page">Inventory</a>

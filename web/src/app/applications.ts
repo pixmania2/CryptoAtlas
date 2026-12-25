@@ -51,6 +51,9 @@ import { count } from './words';
               <p class="progress" role="status"><span class="pulse" aria-hidden="true"></span>{{ app.current.status === 'QUEUED' ? app.current.progress || 'Waiting for a worker' : app.current.progress }}</p>
               <button class="button" type="button" (click)="state.cancel(app.current)">Cancel</button>
             } @else {
+              @if (app.latest) {
+                <a class="button primary" [routerLink]="['/applications', app.id, 'results']">See the results</a>
+              }
               <button class="button" [class.primary]="!app.latest" type="button" (click)="open(app)">{{ app.latest ? 'Scan again' : 'Scan' }}</button>
               <button class="button plain" type="button" (click)="leaving.set(app)">Remove</button>
             }

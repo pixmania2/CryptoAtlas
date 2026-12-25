@@ -41,6 +41,7 @@ user account. Delete that folder to start again from nothing.
 | Page | What it answers |
 |---|---|
 | Applications | What was scanned, and how bad is it? |
+| Results | What did the scan find, in one moving 3D picture? Follow every finding by place, kind, Q-Day and plan |
 | Map | What uses what, and what does a change affect? |
 | Inventory | Where exactly is each algorithm used? Downloads the CBOM, SARIF and full report |
 | Finding | Why does it say so? Shows all five kinds of evidence next to each other |
