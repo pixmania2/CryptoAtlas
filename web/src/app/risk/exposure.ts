@@ -2,6 +2,8 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, numberAttribute, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Head } from '../head';
+import { Hero } from '../hero';
+import { SceneView } from '../solid/scene';
 import { AtlasState, explain } from '../state';
 import { count } from '../words';
 import { Assumptions, Exposure, Fact, Part, RiskRow, Settings, THREATS, THREAT_NAMES, partName, points, steady, sum } from './model';
@@ -26,14 +28,24 @@ interface Bar {
 
 /** What becomes readable or forgeable, and when. */
 @Component({
-  imports: [Head, QDaySlider, Working],
+  imports: [Head, Hero, QDaySlider, SceneView, Working],
   template: `
+    <atlas-hero [field]="3">
+      <atlas-head class="wide" title="Exposure" page="exposure" [application]="application()" />
+      @if (exposure()) {
+        @if (worst(); as w) {
+          <p class="big">{{ odds(w.chance) }}</p>
+        }
+        <p class="lead">{{ lead() }}</p>
+        @if (worst(); as w) {
+          <p class="quiet">Of the hundred crystals, one stands open for each chance in a hundred. Move Q-Day below to see it change.</p>
+          <atlas-scene kind="futures" [data]="w.chance" />
+        }
+      }
+    </atlas-hero>
     <div class="page">
-      <atlas-head title="Exposure" page="exposure" [application]="application()" />
       @if (exposure(); as e) {
         @if (settings(); as s) {
-          <p class="lead">{{ lead() }}</p>
-
           <section class="panel time" aria-label="Timeline">
             <atlas-q-day [(year)]="qDay" [settings]="s" [chances]="e.chances" />
             <div class="plot">
@@ -96,9 +108,9 @@ interface Bar {
                   @for (t of threats; track t) {
                     <tr>
                       <th scope="row">{{ names[t] }}</th>
-                      <td class="right number chosen">{{ points(e.totals[t]) }}</td>
+                      <td class="right number chosen fill" [style.--fill]="fill(e.totals[t], highest())">{{ points(e.totals[t]) }}</td>
                       @for (c of e.cases; track $index) {
-                        <td class="right number">{{ points(c.totals[t]) }}</td>
+                        <td class="right number fill" [style.--fill]="fill(c.totals[t], highest())">{{ points(c.totals[t]) }}</td>
                       }
                     </tr>
                   }
@@ -122,7 +134,7 @@ interface Bar {
                       <td>{{ names[r.threat] }}</td>
                       <td>{{ r.algorithm }}</td>
                       <td class="right number">{{ r.findings }}</td>
-                      <td class="right number">{{ points(r.points) }}</td>
+                      <td class="right number fill" [style.--fill]="fill(r.points, e.rows[0].points)">{{ points(r.points) }}</td>
                       <td class="right number">{{ points(r.highest) }}</td>
                       <td class="right"><button type="button" class="button plain" [attr.aria-expanded]="open() === id(r)" (click)="open.set(open() === id(r) ? '' : id(r))">Working<span class="hidden"> of {{ r.algorithm }} in {{ part(r.part) }}</span></button></td>
                     </tr>
@@ -209,8 +221,17 @@ interface Bar {
     section > .button {
       justify-self: start;
     }
-    .lead {
-      font-size: 16px;
+    .fill {
+      background: linear-gradient(var(--quantum-soft), var(--quantum-soft)) right 0 center / calc(var(--fill) - 4px) calc(100% - 8px) no-repeat;
+      transition: background-size 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .chosen.fill {
+      background-image: linear-gradient(color-mix(in srgb, var(--quantum-pop) 32%, var(--surface)), color-mix(in srgb, var(--quantum-pop) 32%, var(--surface)));
+    }
+    /* The same width for all, so that the bars compare across the table. */
+    .cases {
+      min-width: 640px;
+      table-layout: fixed;
     }
     .time {
       --names: clamp(96px, 18%, 200px);
@@ -259,18 +280,26 @@ interface Bar {
     }
     .bar {
       position: absolute;
-      top: 6px;
-      height: 12px;
+      top: 4px;
+      height: 16px;
       min-width: 2px;
-      border-radius: 0 4px 4px 0;
+      border-radius: 0 8px 8px 0;
       overflow: hidden;
-      background: color-mix(in srgb, var(--quantum) 30%, var(--surface));
+      background: color-mix(in srgb, var(--quantum-pop) 30%, var(--surface));
+      transform-origin: left;
+      animation: grow 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
     }
     .late {
       position: absolute;
       right: 0;
       height: 100%;
-      background: var(--quantum);
+      background: var(--quantum-pop);
+      transition: width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    @keyframes grow {
+      from {
+        transform: scaleX(0);
+      }
     }
     .end {
       position: absolute;
@@ -299,7 +328,8 @@ interface Bar {
       width: 0;
     }
     .q {
-      border-left: 2px solid var(--ink);
+      border-left: 3px solid var(--ink);
+      transition: left 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
     }
     .limit {
       border-left: 1px dashed var(--edge);
@@ -324,13 +354,13 @@ interface Bar {
       width: 14px;
       height: 10px;
       margin-left: 10px;
-      background: color-mix(in srgb, var(--quantum) 30%, var(--surface));
+      background: color-mix(in srgb, var(--quantum-pop) 30%, var(--surface));
     }
     .swatch:first-child {
       margin-left: 0;
     }
     .swatch.full {
-      background: var(--quantum);
+      background: var(--quantum-pop);
     }
     .swatch.dash {
       width: 0;
@@ -432,9 +462,10 @@ export class ExposurePage {
       })
       .filter((g) => g.bars.length),
   );
+  /** The part whose recordings are the most likely to be read in time. */
+  protected readonly worst = computed<Bar | undefined>(() => [...(this.groups().find((g) => g.threat === 'READ_LATER')?.bars ?? [])].sort((a, b) => b.chance - a.chance)[0]);
   protected readonly lead = computed(() => {
-    const read = this.groups().find((g) => g.threat === 'READ_LATER')?.bars ?? [];
-    const worst = [...read].sort((a, b) => b.chance - a.chance)[0];
+    const worst = this.worst();
     if (!worst) {
       return 'Nothing the scan found exchanges keys or encrypts data in a way that a quantum computer breaks.';
     }
@@ -458,6 +489,20 @@ export class ExposurePage {
       untracked(() => this.problem.set(error ? explain(error) : ''));
     });
   }
+
+  protected odds(chance: number): string {
+    return chance > 0 && chance < 0.005 ? 'Under 1 in 100' : `${Math.round(chance * 100)} in 100`;
+  }
+
+  /** A bar behind a number, as long as its share of the highest one. */
+  protected fill(value: number, highest: number): string {
+    return `${highest > 0 ? Math.round((100 * value) / highest) : 0}%`;
+  }
+
+  protected readonly highest = computed(() => {
+    const e = this.exposure();
+    return e ? Math.max(...THREATS.flatMap((t) => [e.totals[t], ...e.cases.map((c) => c.totals[t])])) : 0;
+  });
 
   protected id(r: RiskRow): string {
     return [r.part, r.threat, r.algorithm].join('|');

@@ -3,39 +3,51 @@ import { Component, computed, effect, inject, input, numberAttribute, untracked 
 import { RouterLink } from '@angular/router';
 import { AdviceCard } from './fix/advice';
 import { ConflictCard } from './conflict';
-import { Detail, Level } from './model';
+import { Hero } from './hero';
+import { Detail, Level, Verdict } from './model';
+import { SceneView } from './solid/scene';
 import { AtlasState } from './state';
 import { Working } from './risk/working';
 import { VerdictMark } from './verdict';
 import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words';
 
+/** The field colour that goes with each verdict's own. */
+const FIELDS: Record<Verdict, 1 | 2 | 3 | 4 | 5> = { WEAK: 3, QUANTUM: 4, WITHDRAWN: 5, UNKNOWN: 1, OK: 1 };
+
 @Component({
-  imports: [AdviceCard, ConflictCard, RouterLink, VerdictMark, Working],
+  imports: [AdviceCard, ConflictCard, Hero, RouterLink, SceneView, VerdictMark, Working],
   template: `
+    @if (detail.hasValue()) {
+      @let d = detail.value()!;
+      <atlas-hero [field]="fields[d.verdict]">
+        <a class="back" [routerLink]="['/applications', application(), 'inventory']" queryParamsHandling="preserve">Back to the inventory</a>
+        <h1 class="big">{{ d.name }}</h1>
+        <atlas-verdict [verdict]="d.verdict" />
+        <p class="lead">{{ meaning(d) }}</p>
+        @if (d.finding.resolution === 'PARTIAL') {
+          <p>
+            Other algorithms can be used here too.
+            @for (o of d.others; track o.id) {
+              <a class="other" [routerLink]="['/applications', application(), 'findings', o.id]"><atlas-verdict [verdict]="o.verdict" [text]="false" />{{ o.name }}</a>
+            }
+          </p>
+        } @else if (d.others.length) {
+          <p>
+            The same call can also use
+            @for (o of d.others; track o.id) {
+              <a class="other" [routerLink]="['/applications', application(), 'findings', o.id]"><atlas-verdict [verdict]="o.verdict" [text]="false" />{{ o.name }}</a>
+            }
+          </p>
+        }
+        <atlas-scene kind="podium" [data]="podium()!" />
+      </atlas-hero>
+    }
     <div class="page">
-      <a class="back" [routerLink]="['/applications', application(), 'inventory']" queryParamsHandling="preserve">Back to the inventory</a>
+      @if (detail.status() === 'error') {
+        <a class="back" [routerLink]="['/applications', application(), 'inventory']" queryParamsHandling="preserve">Back to the inventory</a>
+      }
       @if (detail.hasValue()) {
         @let d = detail.value()!;
-        <header>
-          <h1>{{ d.name }}</h1>
-          <atlas-verdict [verdict]="d.verdict" />
-          <p>{{ meaning(d) }}</p>
-          @if (d.finding.resolution === 'PARTIAL') {
-            <p>
-              Other algorithms can be used here too.
-              @for (o of d.others; track o.id) {
-                <a class="other" [routerLink]="['/applications', application(), 'findings', o.id]"><atlas-verdict [verdict]="o.verdict" [text]="false" />{{ o.name }}</a>
-              }
-            </p>
-          } @else if (d.others.length) {
-            <p>
-              The same call can also use
-              @for (o of d.others; track o.id) {
-                <a class="other" [routerLink]="['/applications', application(), 'findings', o.id]"><atlas-verdict [verdict]="o.verdict" [text]="false" />{{ o.name }}</a>
-              }
-            </p>
-          }
-        </header>
 
         <dl>
           <div><dt>Place</dt><dd class="mono">{{ at(d.finding.location) }}</dd></div>
@@ -63,7 +75,7 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
           <div class="evidence">
             @for (e of evidence(); track e.level) {
               <div class="panel" [class.none]="!e.found.length">
-                <h3>{{ e.name }}</h3>
+                <h3><span class="plate" aria-hidden="true"></span>{{ e.name }}</h3>
                 @for (f of e.found; track $index) {
                   <p>{{ sentence(f.detail) }}</p>
                   @if (at(f.location) !== at(d.finding.location)) {
@@ -109,9 +121,29 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
     .back {
       width: fit-content;
     }
-    header {
-      display: grid;
-      gap: 8px;
+    atlas-hero > atlas-verdict {
+      width: fit-content;
+      padding: 5px 14px 5px 11px;
+      border-radius: 99px;
+      background: var(--surface);
+      font-weight: 600;
+    }
+    h1 {
+      overflow-wrap: anywhere;
+    }
+    /* The same plates as in the picture: yellow where there is evidence, an outline where there is none. */
+    .plate {
+      display: inline-block;
+      width: 20px;
+      height: 9px;
+      margin-right: 8px;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      background: var(--spot);
+    }
+    .none .plate {
+      border-color: var(--edge);
+      background: none;
     }
     .other {
       display: inline-flex;
@@ -124,6 +156,9 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
       flex-wrap: wrap;
       gap: 12px 32px;
       margin: 0;
+    }
+    dl > div {
+      min-width: 0;
     }
     dt {
       color: var(--quiet);
@@ -151,6 +186,7 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
     .evidence .none {
       border-style: dashed;
       background: none;
+      color: var(--quiet);
     }
     pre {
       margin: 0;
@@ -173,12 +209,13 @@ import { LEVELS, LEVEL_NAMES, meaning, place, sentence, wording } from './words'
       color: var(--quiet);
     }
     pre li.here {
-      background: var(--sunk);
-      box-shadow: -56px 0 0 var(--sunk);
+      background: var(--spot);
+      box-shadow: -56px 0 0 var(--spot);
+      color: var(--on-spot);
       font-weight: 600;
     }
     pre li.here::marker {
-      color: var(--ink);
+      color: var(--on-spot);
     }
     .trail {
       margin: 0;
@@ -193,6 +230,7 @@ export class FindingPage {
   readonly application = input.required({ transform: numberAttribute });
   readonly finding = input.required<string>();
 
+  protected readonly fields = FIELDS;
   protected readonly meaning = meaning;
   protected readonly at = place;
   protected readonly sentence = sentence;
@@ -203,6 +241,10 @@ export class FindingPage {
   protected readonly evidence = computed(() => {
     const d = this.detail.hasValue() ? this.detail.value() : null;
     return d ? LEVELS.map((level) => ({ level, name: LEVEL_NAMES[level], found: d.finding.proof.filter((p) => p.level === level), absent: absent(level, d) })) : [];
+  });
+  protected readonly podium = computed(() => {
+    const d = this.detail.hasValue() ? this.detail.value() : null;
+    return d && { verdict: d.verdict, evidence: this.evidence().map((e) => e.found.length > 0) };
   });
 
   constructor() {

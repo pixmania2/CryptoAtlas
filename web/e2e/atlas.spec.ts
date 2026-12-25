@@ -283,13 +283,13 @@ test('plans the work, answers what-if questions and compares plans', async () =>
 
 test('works on a narrow screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/', '/map', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes')]) {
+  for (const path of ['/', '/map', '/activity', page.url(), page.url().replace('planner', 'exposure'), page.url().replace('planner', 'results'), page.url().replace('planner', 'fixes'), page.url().replace('planner', 'coverage'), page.url().replace('planner', 'inventory')]) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
-    if (path.includes('applications') && !path.endsWith('results')) {
+    if (path.includes('applications') && !/(results|inventory)$/.test(path)) {
       await expect(page.locator('.lead')).toBeVisible();
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('main')!.scrollWidth))).toBeLessThanOrEqual(390);
   }
   await page.setViewportSize({ width: 1536, height: 864 });
 });
