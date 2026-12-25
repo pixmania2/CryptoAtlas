@@ -144,6 +144,31 @@ as the size of an elliptic curve key, which is fixed too.
 The CBOMs of the lab, Kafka and four of the projects were checked against the official CycloneDX 1.7 schema, with no
 errors.
 
+## Fixes
+
+All 15 recipes pass all six steps on the lab, in real containers. The lab also has one fix that must fail, because a
+partner's format demands MD5, and it does fail. The same person wrote the recipes and the lab, so the next part counts
+for more.
+
+**Eight open source projects that no recipe had been tried on** (25 December 2026): WxJava, Apache FtpServer, JFinal, Apache JSPWiki,
+Eclipse Paho, XXL-JOB, HikariCP and Jedis. Nacos was added afterwards. HikariCP and Jedis had nothing to fix. The others
+had 26 places that fit a recipe by the algorithm alone.
+
+| What the fix lab did | Places |
+|---|---|
+| Gave a written plan, because the hash belongs to a signature, a password, a key, a protocol or a public method named after it | 23 |
+| Passed all six steps | 2 |
+| Not proven | 1 |
+
+The first version was not this careful. It would have changed hashes in WeChat's signatures and in password methods.
+The rules that refuse those places were written after reading them, so these numbers do not predict how the next
+project goes. By hand, 22 of the 23 plans were right to leave the change to a person. One, a cache key in XXL-JOB, could have been
+changed safely.
+
+Both fixes that passed are in JSPWiki, whose own 1,371 passing tests gave the same result before and after. The one that is
+not proven is in XXL-JOB, which switches its tests off, so nothing shows that the change works. An earlier version
+called that "passed".
+
 ## Known gaps
 
 - Cryptography libraries other than the well-known ones have no rules, so calls to them are not seen.

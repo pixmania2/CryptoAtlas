@@ -92,6 +92,23 @@ class RepositoryTest {
     }
 
     @Test
+    void windowsLineBreaksAreNoChange() throws Exception {
+        git("config", "core.autocrlf", "true");
+        Files.delete(repository.resolve("shop/src/a.txt"));
+        git("checkout", "-q", "--", ".");
+        assertEquals("one\r\n", Files.readString(repository.resolve("shop/src/a.txt")));
+        assertEquals(List.of(), Repository.copy(repository.resolve("shop"), folder.resolve("copy")).edited());
+    }
+
+    @Test
+    void keepsEveryLetterOfALongDiff() throws Exception {
+        Repository.Copy copy = Repository.copy(repository.resolve("shop"), folder.resolve("copy"));
+        String text = "a" + "é€".repeat(20_000) + "\n";
+        Files.writeString(copy.project().resolve("src/a.txt"), text);
+        assertTrue(Repository.diff(copy, List.of("src/a.txt")).contains("+" + text));
+    }
+
+    @Test
     void copiesAFolderWithoutHistory() throws Exception {
         Path plain = Files.createDirectories(folder.resolve("plain/target")).getParent();
         Files.writeString(plain.resolve("b.txt"), "b");

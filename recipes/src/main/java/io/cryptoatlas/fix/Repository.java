@@ -116,7 +116,10 @@ public final class Repository {
     private static Command.Result git(Path folder, String... arguments) throws IOException, InterruptedException {
         // Hooks and helpers are programs that a repository can name, and none of them may run here.
         List<String> command = new ArrayList<>(List.of("git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-                "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "-c", "core.quotePath=false", "-C", folder.toString()));
+                "-c", "core.longpaths=true", "-c", "core.quotePath=false", "-C", folder.toString()));
+        if (!arguments[0].equals("status")) { // the person's own line breaks decide whether their files count as changed
+            command.addAll(List.of("-c", "core.autocrlf=false"));
+        }
         command.addAll(List.of(arguments));
         try {
             return Command.run(command, null, QUIET, LIMIT);

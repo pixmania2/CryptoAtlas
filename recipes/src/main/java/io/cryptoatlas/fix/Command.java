@@ -1,5 +1,6 @@
 package io.cryptoatlas.fix;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -47,11 +48,11 @@ final class Command {
                 process.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
             }
             reader.join(Duration.ofSeconds(10));
-            StringBuilder text = new StringBuilder();
+            ByteArrayOutputStream text = new ByteArrayOutputStream(); // a letter can be split between two parts
             synchronized (parts) {
-                parts.forEach(p -> text.append(new String(p, StandardCharsets.UTF_8)));
+                parts.forEach(text::writeBytes);
             }
-            return new Result(done ? process.exitValue() : -1, !done, text.toString());
+            return new Result(done ? process.exitValue() : -1, !done, text.toString(StandardCharsets.UTF_8));
         } finally {
             process.destroyForcibly();
         }
