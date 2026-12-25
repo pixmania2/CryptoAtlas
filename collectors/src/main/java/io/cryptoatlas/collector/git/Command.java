@@ -1,4 +1,4 @@
-package io.cryptoatlas.fix;
+package io.cryptoatlas.collector.git;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,17 +13,17 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /** Runs a program without a shell and keeps the end of what it prints. */
-final class Command {
+public final class Command {
 
     private static final int KEPT = 4_000_000;
 
-    record Result(int exit, boolean timedOut, String output) {
+    public record Result(int exit, boolean timedOut, String output) {
 
-        boolean ok() {
+        public boolean ok() {
             return exit == 0 && !timedOut;
         }
 
-        String tail(int lines) {
+        public String tail(int lines) {
             List<String> all = output.lines().toList();
             return String.join("\n", all.subList(Math.max(0, all.size() - lines), all.size()));
         }
@@ -32,7 +32,7 @@ final class Command {
     private Command() {
     }
 
-    static Result run(List<String> command, Path folder, Map<String, String> environment, Duration limit) throws IOException, InterruptedException {
+    public static Result run(List<String> command, Path folder, Map<String, String> environment, Duration limit) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
         if (folder != null) {
             builder.directory(folder.toFile());

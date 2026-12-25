@@ -1,5 +1,7 @@
 package io.cryptoatlas.fix;
 
+import io.cryptoatlas.collector.git.Command;
+import io.cryptoatlas.collector.git.Git;
 import io.cryptoatlas.fix.FixReport.Outcome;
 import io.cryptoatlas.fix.FixReport.Result;
 import io.cryptoatlas.fix.FixReport.Stage;
@@ -159,7 +161,7 @@ class FixLabTest {
         String image = "maven:3.9-eclipse-temurin-21";
         docker.need(image);
         Path out = home.resolve("hostile-out");
-        Repository.delete(out);
+        Git.delete(out);
         docker.run(image, lab.folder, scripts, null, false, out, "/atlas/run.sh");
         assertEquals("end\n", Files.readString(out.resolve("found.txt")));
     }

@@ -2,7 +2,7 @@
 
 Crypto Atlas finds the cryptography inside your software and shows what a quantum computer would break.
 
-This is milestone 5 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
+This is milestone 6 of 7. It looks in five places and joins what it finds into one cryptography bill of materials
 (CBOM):
 
 | Where it looks | What that proves |
@@ -18,7 +18,8 @@ example.
 
 You can explore the result in your browser: which services use which algorithms, what a change to a key would affect,
 the evidence behind every finding, and what the scan could not see. It then shows what becomes readable and when, and
-plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch.
+plans what to change first. For many findings it can also write the fix, test it in a container and hand you a branch. It replays the past of a repository to show which commit brought what, and
+it can stop a pull request that adds weak cryptography.
 
 ## Try it
 
@@ -48,6 +49,7 @@ user account. Delete that folder to start again from nothing.
 | Exposure | What becomes readable, and when? Move Q-Day and see every number behind a score |
 | Planner | What do I change first? Try a smaller team, a delay or an earlier Q-Day, and compare plans |
 | Fix lab | Can this be fixed now, and does the fix work? Shows the result of all six steps and the change itself |
+| History | What came, what went, and which commit brought it? Compares any two releases, commits or scans |
 | Coverage | What did the scan not see? |
 | Activity | Who asked for what, and when? |
 
@@ -104,6 +106,21 @@ in the Fix lab, a fix that passed becomes a branch with one commit in your name.
 pushed. Findings that no program should change by itself get a written plan instead.
 [docs/fixes.md](docs/fixes.md) lists the 15 recipes, what each step proves and what it does not.
 
+## Keep new problems out
+
+`gate` compares a change with the branch it is meant for. It fails only when the change adds cryptography that your
+policy does not allow. Old problems never fail it, also when their code moves. `history` replays past releases or
+commits and names the commit that brought each use. Both need Git and change nothing in your folder.
+
+```
+atlas.cmd gate . --base main
+atlas.cmd gate . --base main --working
+atlas.cmd history .
+```
+
+On GitHub, a workflow with five lines checks every pull request. [docs/drift.md](docs/drift.md) has it, and explains the
+policy, the exceptions and the limits.
+
 ## What you get
 
 A scan from the command line writes three files to `atlas-out`:
@@ -137,6 +154,10 @@ services:
 exclude: [docs/]                      # files and folders to leave out
 facts:                                # what no scan can know; scores and plans use it
   pay: {criticality: 0.9, secret-years: 15}
+policy:                               # what new code may not use; see docs/drift.md
+  block: [weak, quantum, withdrawn]
+exceptions:                           # each needs an owner, a reason and a last day
+  - {algorithm: RSA-2048, path: "partner/*", owner: Ada, reason: Partner moves in spring, until: 2027-06-30}
 ```
 
 List only servers you are allowed to test. Crypto Atlas contacts no other address, and only with `--probe`.
@@ -154,7 +175,7 @@ cases, and they are lower. [docs/accuracy.md](docs/accuracy.md) has both, and th
 
 ## What it does not do yet
 
-It reads Java only. Other languages, team logins and a check for every pull request come in later milestones.
+It reads Java only. Other languages and team logins come in the last milestone.
 
 ## The code
 
@@ -174,3 +195,4 @@ It reads Java only. Other languages, team logins and a check for every pull requ
 [docs/server.md](docs/server.md) does the same for the server and the web app.
 [docs/risk.md](docs/risk.md) explains the scores and the planner, with their sources.
 [docs/fixes.md](docs/fixes.md) explains the fix lab and how to add a recipe.
+[docs/drift.md](docs/drift.md) explains the gate, the policy and the history.

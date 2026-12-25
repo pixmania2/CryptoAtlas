@@ -19,6 +19,7 @@ import { AtlasState } from './state';
         <a [routerLink]="['/applications', app.id, 'exposure']" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M8 4.5V8l2.6 1.8" /></svg>Exposure</a>
         <a [routerLink]="['/applications', app.id, 'planner']" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3H5v3.3h3.5v3.4H12V13h2.5" /></svg>Planner</a>
         <a [routerLink]="['/applications', app.id, 'fixes']" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M7 1.5V6l-4.3 7.2c-.3.7 0 1.3.8 1.3h9c.8 0 1.1-.6.8-1.3L9 6V1.5M4.8 10h6.4" /></svg>Fix lab</a>
+        <a [routerLink]="['/applications', app.id, 'history']" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M3.500 11.500v-3M8 11.500v-6M12.500 11.500v-9" /></svg>History</a>
         <a [routerLink]="['/applications', app.id, 'coverage']" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.2 8C3 4.8 5.3 3.3 8 3.3S13 4.8 14.8 8C13 11.2 10.7 12.7 8 12.700S3 11.2 1.2 8M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4" /></svg>Coverage</a>
       }
       <a routerLink="/activity" routerLinkActive="here" ariaCurrentWhenActive="page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8H4.5L6.5 3l3 10 2-5h3" /></svg>Activity</a>

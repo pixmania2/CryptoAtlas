@@ -30,17 +30,19 @@ class Workers {
     private final WorkerToken token;
     private final Scans scans;
     private final Fixes fixes;
+    private final Replays replays;
     private final Environment environment;
     private final List<Process> running = new ArrayList<>();
-    /** Fixes have a worker of their own, because a build can take many minutes and scans should not wait for it. */
+    /** Fixes and replays have a worker of their own, because they can take many minutes and scans should not wait for them. */
     private Process fixing;
     private boolean active;
 
-    Workers(Settings settings, WorkerToken token, Scans scans, Fixes fixes, Environment environment) {
+    Workers(Settings settings, WorkerToken token, Scans scans, Fixes fixes, Replays replays, Environment environment) {
         this.settings = settings;
         this.token = token;
         this.scans = scans;
         this.fixes = fixes;
+        this.replays = replays;
         this.environment = environment;
     }
 
@@ -79,6 +81,7 @@ class Workers {
     void recover() {
         scans.recover(settings.worker().lease());
         fixes.recover(settings.worker().lease());
+        replays.recover(settings.worker().lease());
     }
 
     private Process launch(String lane) throws IOException {

@@ -169,6 +169,26 @@ Both fixes that passed are in JSPWiki, whose own 1,371 passing tests gave the sa
 not proven is in XXL-JOB, which switches its tests off, so nothing shows that the change works. An earlier version
 called that "passed".
 
+## The gate and the history
+
+**47 past commits of four open source projects** (25 December 2026): JSch, Jedis, Eclipse Paho and HikariCP. They were
+picked at random, 27 of them among the commits that touch lines about cryptography. Each was checked as if it were a
+pull request, and every answer was compared with the lines about cryptography that the commit changed.
+
+| What the gate said | Commits | What the commits show |
+|---|---|---|
+| Stopped | 5 | All five add cryptography that the policy blocks, such as Ed25519 in JSch and MD5 in Jedis |
+| Passed | 42 | None of them adds a use that the policy blocks and the gate missed |
+
+The first version stopped a sixth commit, in Jedis, which only carried an MD5 call over to another class. Now Git's own
+record of moved lines is asked too, and that commit passes. This was changed after seeing it, so the clean result is
+not a forecast for other projects. One of the five replaces SSL with TLS 1.0, which is better than before and still not
+allowed.
+
+Replaying the releases of JSch, Jedis and Paho showed, for example, that MD5 came to Jedis on 14 September 2010 with the
+commit "Added sharding using ketama". One of these replays also turned up a fault in reading Ed448 keys and SSH
+certificates, which could make a whole scan fail. That is fixed and has a test.
+
 ## Known gaps
 
 - Cryptography libraries other than the well-known ones have no rules, so calls to them are not seen.

@@ -6,10 +6,14 @@ import picocli.CommandLine.Command;
 
 @Command(name = "atlas", mixinStandardHelpOptions = true, version = "Crypto Atlas " + Product.VERSION,
         description = "Finds the cryptography in your software and shows what a quantum computer would break.",
-        subcommands = {ScanCommand.class, ExplainCommand.class, PlanCommand.class, FixCommand.class, RecordCommand.class})
+        subcommands = {ScanCommand.class, ExplainCommand.class, PlanCommand.class, FixCommand.class, GateCommand.class, HistoryCommand.class, RecordCommand.class})
 public final class Atlas {
 
     public static void main(String[] args) {
-        System.exit(new CommandLine(new Atlas()).execute(args));
+        System.exit(commandLine().execute(args));
+    }
+
+    static CommandLine commandLine() {
+        return new CommandLine(new Atlas()).setCaseInsensitiveEnumValuesAllowed(true);
     }
 }

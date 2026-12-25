@@ -1,5 +1,6 @@
 package io.cryptoatlas.server;
 
+import io.cryptoatlas.core.drift.Point;
 import io.cryptoatlas.core.model.ScanResult;
 import io.cryptoatlas.fix.FixReport;
 import io.cryptoatlas.server.Scans.Job;
@@ -18,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Where workers fetch scans and fixes and hand in results. Workers read untrusted projects, so they get this narrow door and
+ * Where workers fetch scans, fixes and replays and hand in results. Workers read untrusted projects, so they get this narrow door and
  * never the database.
  */
 @RestController
@@ -30,16 +31,21 @@ class WorkerApi {
     record Text(String text) {
     }
 
+    record Walked(int position, Point point) {
+    }
+
     record Answer(boolean carryOn) {
     }
 
     private final Scans scans;
     private final Fixes fixes;
+    private final Replays replays;
     private final WorkerToken token;
 
-    WorkerApi(Scans scans, Fixes fixes, WorkerToken token) {
+    WorkerApi(Scans scans, Fixes fixes, Replays replays, WorkerToken token) {
         this.scans = scans;
         this.fixes = fixes;
+        this.replays = replays;
         this.token = token;
     }
 
@@ -93,6 +99,38 @@ class WorkerApi {
     void fixFailure(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text problem) {
         check(shown);
         fixes.fail(id, problem.text);
+    }
+
+    @PostMapping("/replays/claim")
+    ResponseEntity<Replays.Job> claimReplay(@RequestHeader(name = TOKEN, defaultValue = "") String shown) {
+        check(shown);
+        return replays.claim().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/replays/{id}/progress")
+    Answer replayProgress(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text progress) {
+        check(shown);
+        return new Answer(replays.progress(id, progress.text));
+    }
+
+    @PostMapping("/replays/{id}/points")
+    Answer replayPoint(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Walked walked) {
+        check(shown);
+        return new Answer(replays.add(id, walked.position, walked.point));
+    }
+
+    @PostMapping("/replays/{id}/result")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void replayResult(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id) {
+        check(shown);
+        replays.finish(id);
+    }
+
+    @PostMapping("/replays/{id}/failure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void replayFailure(@RequestHeader(name = TOKEN, defaultValue = "") String shown, @PathVariable long id, @RequestBody Text problem) {
+        check(shown);
+        replays.fail(id, problem.text);
     }
 
     private void check(String shown) {

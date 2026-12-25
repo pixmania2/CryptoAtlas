@@ -1,7 +1,12 @@
 package io.cryptoatlas.worker;
 
 import io.cryptoatlas.collector.ProjectScan;
+import io.cryptoatlas.collector.git.Git;
+import io.cryptoatlas.collector.git.GitProject;
+import io.cryptoatlas.collector.git.Replay;
 import io.cryptoatlas.core.Product;
+import io.cryptoatlas.core.drift.Point;
+import io.cryptoatlas.core.drift.Revision;
 import io.cryptoatlas.core.model.ScanResult;
 import io.cryptoatlas.fix.FixLab;
 import io.cryptoatlas.fix.FixOptions;
@@ -21,7 +26,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 /**
- * Fetches scans or fixes from the server, runs them and sends the results back. It is a program of its own so that a scan that
+ * Fetches scans, fixes or replays from the server, runs them and sends the results back. It is a program of its own so that a scan that
  * needs too much memory, or a harmful project, never touches the server.
  */
 public final class Worker {
@@ -38,6 +43,12 @@ public final class Worker {
     }
 
     record FixJob(long fixId, String folder, String findingId, String home) {
+    }
+
+    record ReplayJob(long replayId, String folder, Replay.Steps steps, int most, String home) {
+    }
+
+    record Walked(int position, Point point) {
     }
 
     /**
@@ -57,13 +68,13 @@ public final class Worker {
     private final JsonMapper json = JsonMapper.builder().build();
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5))
             .proxy(HttpClient.Builder.NO_PROXY).build();
-    private final boolean fixes;
+    private final boolean longJobs;
     private volatile String progress = "";
 
-    private Worker(URI server, String token, boolean fixes) {
+    private Worker(URI server, String token, boolean longJobs) {
         this.server = server;
         this.token = token;
-        this.fixes = fixes;
+        this.longJobs = longJobs;
     }
 
     public static void main(String[] args) throws InterruptedException {
@@ -80,10 +91,15 @@ public final class Worker {
         Instant heard = Instant.now();
         while (true) {
             try {
-                HttpResponse<String> answer = post(fixes ? "/worker/fixes/claim" : "/worker/claim", "");
+                HttpResponse<String> answer = post(longJobs ? "/worker/fixes/claim" : "/worker/claim", "");
+                boolean replay = longJobs && answer.statusCode() == 204;
+                if (replay) {
+                    answer = post("/worker/replays/claim", "");
+                }
                 heard = Instant.now();
                 if (answer.statusCode() == 200) {
-                    run(fixes ? fix(json.readValue(answer.body(), FixJob.class)) : scan(json.readValue(answer.body(), Job.class)));
+                    run(replay ? replay(json.readValue(answer.body(), ReplayJob.class))
+                            : longJobs ? fix(json.readValue(answer.body(), FixJob.class)) : scan(json.readValue(answer.body(), Job.class)));
                     heard = Instant.now();
                     continue;
                 }
@@ -134,6 +150,34 @@ public final class Worker {
             lab.clean(); // only one worker does fixes, so whatever is still there was left behind
             return lab.run(Path.of(job.folder), job.findingId);
         }, lab::stop);
+    }
+
+    private Work replay(ReplayJob job) {
+        String path = "/worker/replays/" + job.replayId;
+        return new Work("Replay " + job.replayId + " of " + job.folder, path, () -> {
+            Path home = Path.of(job.home);
+            Git.delete(home); // only one worker does replays, so whatever is still there was left behind
+            Path libraries = Path.of(System.getProperty("user.home"), ".m2", "repository");
+            Replay replay = new Replay(GitProject.open(Path.of(job.folder)), libraries, home);
+            List<Revision> revisions = replay.choose(job.steps, job.most);
+            progress = "Reading 1 of " + revisions.size() + ", " + revisions.getFirst().name();
+            replay.run(revisions, (point, number, total) -> {
+                if (number < total) {
+                    progress = "Reading " + (number + 1) + " of " + total + ", " + revisions.get(number).name();
+                }
+                try {
+                    HttpResponse<String> answer = post(path + "/points", json.writeValueAsString(new Walked(number - 1, point)));
+                    if (answer.statusCode() != 200) {
+                        throw new IOException("The server could not store a moment (" + answer.statusCode() + ")");
+                    }
+                    return json.readValue(answer.body(), Answer.class).carryOn();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            });
+            return Map.of();
+        }, () -> { });
     }
 
     private static void stop(Thread heartbeat) throws InterruptedException {
