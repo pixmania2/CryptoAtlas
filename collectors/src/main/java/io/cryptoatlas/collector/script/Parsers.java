@@ -83,7 +83,8 @@ final class Parsers implements AutoCloseable {
         String cpu = arch.equals("amd64") || arch.equals("x86_64") ? "x86_64" : arch.equals("aarch64") ? "aarch64" : arch;
         String system = os.contains("windows") ? "windows" : os.contains("mac") ? "macos" : "linux-gnu";
         String ending = os.contains("windows") ? "dll" : os.contains("mac") ? "dylib" : "so";
-        Path folder = Path.of(System.getProperty("user.home"), ".crypto-atlas", "parsers");
+        String home = System.getProperty("atlas.home"); // the server tells its workers when it keeps its files elsewhere
+        Path folder = (home == null ? Path.of(System.getProperty("user.home"), ".crypto-atlas") : Path.of(home)).resolve("parsers");
         Files.createDirectories(folder);
         List<String> names = new ArrayList<>(List.of("tree-sitter"));
         for (Grammar g : Grammar.values()) {
