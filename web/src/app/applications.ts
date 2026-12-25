@@ -47,7 +47,7 @@ const FEW = 4;
           }
           <label class="field wide">
             Project folder
-            <input #folder name="folder" required autocomplete="off" spellcheck="false" placeholder="E:\\GitHub\\CryptoAtlas\\lab" />
+            <input #folder name="folder" required autocomplete="off" spellcheck="false" placeholder="C:\\projects\\my-app" />
           </label>
           <label class="field">
             Name
@@ -118,7 +118,7 @@ const FEW = 4;
           <h2 id="scan-title">Scan {{ app.name }}</h2>
           <label class="field">
             Recording of the running program (optional)
-            <input #recording name="recording" autocomplete="off" spellcheck="false" [value]="app.latest?.options?.recordings?.[0] ?? ''" placeholder="E:\\GitHub\\CryptoAtlas\\atlas.jfr" />
+            <input #recording name="recording" autocomplete="off" spellcheck="false" [value]="app.latest?.options?.recordings?.[0] ?? ''" placeholder="C:\\projects\\my-app\\atlas.jfr" />
           </label>
           <p class="quiet">Make one with <code>atlas record</code>. Files ending in .jfr inside the project folder are found on their own.</p>
           <label class="check">
