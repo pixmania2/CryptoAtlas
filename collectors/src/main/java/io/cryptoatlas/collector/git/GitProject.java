@@ -43,6 +43,12 @@ public record GitProject(Path repository, String prefix) {
         return repository.resolve(prefix);
     }
 
+    String ask(String... question) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("rev-parse"));
+        command.addAll(List.of(question));
+        return Git.must(Git.run(repository, command.toArray(String[]::new))).strip();
+    }
+
     /** The commit that a branch, tag or hash stands for. */
     public Optional<Revision> find(String name) throws IOException, InterruptedException {
         if (name.startsWith("-")) {
@@ -106,7 +112,7 @@ public record GitProject(Path repository, String prefix) {
      * @param to the later commit, or null for the files as they are in the folder now
      */
     public Map<String, String> renames(Revision from, Revision to) throws IOException, InterruptedException {
-        List<String> command = new ArrayList<>(List.of("diff", "--name-status", "--no-ext-diff", "--diff-filter=R", "-M", from.hash()));
+        List<String> command = new ArrayList<>(List.of("diff", "--name-status", "--no-ext-diff", "--no-textconv", "--diff-filter=R", "-M", from.hash()));
         if (to != null) {
             command.add(to.hash());
         }
@@ -120,7 +126,7 @@ public record GitProject(Path repository, String prefix) {
     /** A file as it was in a commit, or empty when it did not exist. */
     public Optional<String> read(Revision at, String file) throws IOException, InterruptedException {
         String name = at.hash() + ":" + path(file);
-        return Git.run(repository, "cat-file", "-e", name).ok() ? Optional.of(Git.must(Git.run(repository, "show", name))) : Optional.empty();
+        return Git.run(repository, "cat-file", "-e", name).ok() ? Optional.of(Git.must(Git.run(repository, "cat-file", "blob", name))) : Optional.empty();
     }
 
     /**
@@ -139,7 +145,7 @@ public record GitProject(Path repository, String prefix) {
                 authors.put(0, revision(last, Map.of()));
             }
         }
-        List<String> command = new ArrayList<>(List.of("blame", "-w", "--porcelain"));
+        List<String> command = new ArrayList<>(List.of("blame", "-w", "--no-textconv", "--porcelain"));
         command.addAll(moves);
         int options = command.size();
         lines.stream().distinct().filter(l -> l > 0).forEach(l -> command.addAll(List.of("-L", l + "," + l)));

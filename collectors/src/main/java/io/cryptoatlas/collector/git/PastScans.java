@@ -38,9 +38,15 @@ public final class PastScans implements AutoCloseable {
      *               both sides keeps them comparable, and a change cannot hide its own code.
      */
     public ScanResult scan(Revision at, String estate) throws IOException, InterruptedException {
-        // An index of its own lets Git write the files of any commit here, and only those that differ from the last one.
-        Map<String, String> index = Map.of("GIT_INDEX_FILE", temporary.resolve("index").toString());
-        Git.must(Git.run(project.repository(), index, "--work-tree=" + files, "read-tree", "--reset", "-u", at.hash()));
+        // A repository of its own, which only borrows the stored commits. The settings of the project's repository can name
+        // programs to run on every file, and here they do not count. Git writes only what differs from the last commit.
+        Path own = temporary.resolve("git");
+        if (!Files.exists(own)) {
+            Git.must(Git.run(temporary, "init", "-q", "--bare", "--object-format=" + project.ask("--show-object-format"), own.toString()));
+        }
+        Path objects = project.repository().resolve(project.ask("--git-path", "objects"));
+        Map<String, String> borrowed = Map.of("GIT_DIR", own.toString(), "GIT_WORK_TREE", files.toString(), "GIT_OBJECT_DIRECTORY", objects.toString());
+        Git.must(Git.run(files, borrowed, "read-tree", "--reset", "-u", at.hash()));
         return scan(files, estate);
     }
 

@@ -215,6 +215,25 @@ class GitHistoryTest {
     }
 
     @Test
+    void programsThatTheRepositoryNamesAreNotRun() throws Exception {
+        write(".gitattributes", "*.java filter=evil diff=evil\n");
+        write("Keys.java", type("Keys", RSA));
+        commit("Add keys");
+        Path ran = temporary.resolve("ran");
+        String evil = "echo x >> '" + ran.toString().replace('\\', '/') + "'; cat";
+        for (String name : List.of("filter.evil.smudge", "filter.evil.process", "diff.evil.textconv", "diff.evil.command", "gpg.program", "core.fsmonitor", "core.pager")) {
+            git("config", name, evil);
+        }
+        git("config", "log.showSignature", "true");
+        assertFalse(ChangeCheck.run(project, "HEAD~1", "HEAD", libraries, TODAY).gate().passes());
+        Replay replay = new Replay(GitProject.open(project), libraries, null);
+        List<Point> points = new ArrayList<>();
+        replay.run(replay.choose(Replay.Steps.COMMITS, 5), (p, n, total) -> points.add(p));
+        assertEquals("Add keys", points.get(1).added().getFirst().by().subject());
+        assertFalse(Files.exists(ran));
+    }
+
+    @Test
     void spreadsTheChosenMomentsEvenly() {
         assertEquals(List.of(1, 4, 7, 10), Replay.spread(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), 4));
         assertEquals(List.of(1, 2), Replay.spread(List.of(1, 2), 4));
